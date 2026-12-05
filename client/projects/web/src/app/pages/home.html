@@ -1,0 +1,283 @@
+@let hero = sec('hero');
+<section class="hero" id="top" aria-label="Introduction" bbHeroFx>
+  <div class="hero__media" data-hero-media>
+    <picture>
+      @if (hero.mobileImage) { <source media="(max-width: 767.98px)" [attr.srcset]="hero.mobileImage"> }
+      <img [bbImg]="hero.image" [eager]="true" sizes="100vw" alt="Wedding photograph by Busy Bee Studio">
+    </picture>
+    @if (hero.video) { <video class="hero__video" [src]="hero.video" autoplay muted loop playsinline aria-hidden="true"></video> }
+  </div>
+  <div class="hero__grain" aria-hidden="true"></div><div class="hero__vignette" aria-hidden="true"></div>
+  <div class="hero__content">
+    <p class="eyebrow eyebrow--light hero__eyebrow" data-hero-line>{{ hero.eyebrow }}</p>
+    <h1 class="hero__title">@for (l of lines(hero.title); track $index) { <span class="line"><span data-hero-line [innerHTML]="l"></span></span> }</h1>
+    <p class="hero__sub" data-hero-fade>{{ hero.sub }}</p>
+    <div class="hero__ctas" data-hero-fade>
+      <a href="/contact-us/" class="btn btn--light btn-glitter" bbLead bbMagnetic data-track="hero_cta_click" data-track-label="plan_your_story">{{ hero.ctaPrimary || 'Plan your story' }} <span class="btn__arrow">→</span></a>
+      <a href="#stories" class="btn btn--line-light" data-track="hero_cta_click" data-track-label="explore_work">{{ hero.ctaSecondary || 'Explore our work' }}</a>
+    </div>
+  </div>
+  <a href="#statement" class="hero__scroll" aria-label="Scroll to discover"><span>Scroll to discover</span><i aria-hidden="true"></i></a>
+</section>
+
+@let st = sec('statement');
+<section class="statement" id="statement" aria-labelledby="statement-title">
+  <figure class="statement__img media" data-anim="curtain" bbReveal bbParallax="-12"><img [bbImg]="st.image" alt="A father holds his daughter close on her wedding day"></figure>
+  <h2 class="statement__title" id="statement-title" bbReveal><bb-lines [text]="st.title" /></h2>
+  <p class="statement__note" data-reveal bbReveal>{{ st.note }}</p>
+</section>
+
+@let so = sec('stories');
+<section class="stories" id="stories" aria-labelledby="stories-title" bbHeaderLock>
+  <div class="section-head">
+    <p class="eyebrow">{{ so.eyebrow }}</p>
+    <h2 class="display" id="stories-title" bbReveal><bb-lines [text]="so.title" /></h2>
+  </div>
+  <div class="filter-bar" data-sticky-filter>
+    <div class="filter" role="group" aria-label="Filter portfolio by category">
+      @for (f of filters; track f[0]) { <button type="button" class="filter__btn" [class.is-active]="filter() === f[0]" [attr.aria-pressed]="filter() === f[0]" (click)="setFilter(f[0])">{{ f[1] }}</button> }
+    </div>
+  </div>
+  <div class="projects" data-projects [class.is-filtered]="applied() !== 'all'">
+    @for (it of items(); track $index) {
+      <a class="project" [class]="'project project--' + it.v" [class.is-out]="phase() === 'out' || (phase() === 'in' && matches(it, applied()))" [class.is-gone]="!matches(it, applied())"
+        [routerLink]="it.link || '/photography/wedding/'" data-cursor="Explore" bbReveal>
+        <div class="project__main media" [attr.data-anim]="it.v === 'e' ? 'curtain' : it.v === 'g' ? 'left' : 'up'" bbReveal><img [bbImg]="it.image" [attr.alt]="it.title + ' — Busy Bee Studio'"></div>
+        @if (it.subImage) { <div class="project__sub media" data-anim="scale" bbReveal><img [bbImg]="it.subImage" alt=""></div> }
+        <div class="project__meta"><span class="project__cat">{{ it.catLabel }}</span><h3>{{ it.title }}</h3><span class="project__loc">{{ it.line }}</span><span class="project__arrow" aria-hidden="true">↗</span></div>
+      </a>
+    }
+    @if (visibleCount() === 0 && phase() !== 'out') {
+      <div class="projects__empty">
+        <p class="eyebrow">{{ filter() === 'maternity' ? 'Maternity' : filter() }}</p>
+        <p class="projects__empty-title">{{ so.emptyTitle }}</p>
+        <p>{{ so.emptyText }}</p>
+        <a href="/contact-us/" class="btn btn--dark btn-glitter" bbLead="Maternity" data-track="context_cta_click" data-track-label="maternity_empty">Capture this chapter <span class="btn__arrow">→</span></a>
+      </div>
+    }
+  </div>
+  <div class="context-cta"><p>{{ ctx()[0] }}</p><a href="/contact-us/" class="link-arrow" [bbLead]="ctx()[2]" data-track="context_cta_click" [attr.data-track-label]="'portfolio_' + filter()">{{ ctx()[1] }} <span>→</span></a></div>
+</section>
+
+@let jo = sec('journeys');
+<section class="hscroll" id="journeys" aria-labelledby="hscroll-title" bbHscroll bbHeaderLock>
+  <div class="hscroll__pin" data-hscroll>
+    <div class="hscroll__intro">
+      <p class="eyebrow eyebrow--light">{{ jo.eyebrow }}</p>
+      <h2 class="display display--light" id="hscroll-title">@for (l of lines(jo.title); track $index) { <span [innerHTML]="l"></span> }</h2>
+      <p class="hscroll__hint" aria-hidden="true">Keep scrolling →</p>
+    </div>
+    <div class="hscroll__track" data-hscroll-track>
+      @for (c of jo.cards || []; track $index) {
+        <a class="hcard" [class.hcard--tall]="c.tall" [routerLink]="c.link || '/'" data-cursor="Explore">
+          <figure class="media" data-anim="fade" bbReveal><img [bbImg]="c.image" [attr.alt]="c.title"></figure>
+          <div class="hcard__txt"><span class="hcard__num">0{{ $index + 1 }}</span><h3>{{ c.title }}</h3><p>{{ c.text }}</p><span class="hcard__tag">{{ c.tag }}</span></div>
+        </a>
+      }
+      <div class="hcard hcard--cta"><p class="eyebrow eyebrow--light">Your turn</p><p class="hcard__cta-title">{{ jo.ctaTitle }}</p><a href="/contact-us/" class="btn btn--light btn-glitter" bbLead="Pre-Wedding" bbMagnetic data-track="context_cta_click" data-track-label="prewedding_hscroll">Start planning <span class="btn__arrow">→</span></a></div>
+    </div>
+  </div>
+</section>
+
+@let ph = sec('philosophy');
+<section class="philosophy" id="philosophy" aria-labelledby="philo-title">
+  <div class="philosophy__head">
+    <p class="eyebrow">{{ ph.eyebrow }}</p>
+    <h2 class="display" id="philo-title" bbReveal><bb-lines [text]="ph.title" /></h2>
+    <div class="philosophy__copy" data-reveal bbReveal><p>{{ ph.lead }}</p>@if (ph.text) { <p>{{ ph.text }}</p> }</div>
+  </div>
+  <ol class="principles">
+    @for (p of ph.principles || []; track $index) {
+      <li class="principle" bbReveal><figure class="media reveal-mask" [attr.data-anim]="panims[$index % 4]" bbReveal><img [bbImg]="p.image" [attr.alt]="p.title"></figure>
+        <div><span class="principle__num">0{{ $index + 1 }}</span><h3>{{ p.title }}</h3><p>{{ p.text }}</p></div></li>
+    }
+  </ol>
+  <div class="context-cta context-cta--center"><p>Planning your wedding?</p><a href="/contact-us/" class="link-arrow" bbLead="Wedding" data-track="context_cta_click" data-track-label="philosophy_wedding">Check availability <span>→</span></a></div>
+</section>
+
+@let sv = sec('services');
+<section class="services" id="services" aria-labelledby="services-title">
+  <div class="services__grid">
+    <div class="services__head">
+      <p class="eyebrow eyebrow--light">{{ sv.eyebrow }}</p>
+      <h2 class="display display--light" id="services-title">@for (l of lines(sv.title); track $index) { <span [innerHTML]="l"></span> }</h2>
+      <p class="services__intro">{{ sv.intro }}</p>
+    </div>
+    <div class="services__preview" aria-hidden="true">
+      <div class="services__frame">@for (x of sv.items || []; track $index) { <img [bbImg]="x.image" alt="" [class.is-active]="svc() === $index"> }</div>
+      <span class="services__caption">{{ (sv.items || [])[svc()]?.name }}</span>
+    </div>
+    <ul class="services__list">
+      @for (x of sv.items || []; track $index) {
+        <li><a class="svc" [class.is-active]="svc() === $index" [routerLink]="x.link || '/contact-us/'" (mouseenter)="svc.set($index)" (focus)="svc.set($index)" (click)="selectService(x.name)">
+          <span class="svc__n">0{{ $index + 1 }}</span><span class="svc__name">{{ x.name }}</span><span class="svc__desc">{{ x.desc }}</span><span class="svc__go" aria-hidden="true">→</span></a></li>
+      }
+    </ul>
+  </div>
+  <p class="services__note">{{ sv.note }} <a href="/contact-us/" bbLead class="link-underline" data-track="context_cta_click" data-track-label="custom_quote">Get a custom quote →</a></p>
+</section>
+
+@let fi = sec('films');
+<section class="films" id="films" aria-labelledby="films-title">
+  <div class="section-head section-head--row">
+    <div><p class="eyebrow">{{ fi.eyebrow }}</p><h2 class="display" id="films-title" bbReveal><bb-lines [text]="fi.title" /></h2></div>
+    <a routerLink="/highlights/" class="link-arrow">All films <span>→</span></a>
+  </div>
+  <div class="films__row">@for (f of films(); track f._id) { <bb-film [film]="f" /> }</div>
+  <div class="films__cats">@for (c of filmCats(); track c.key) { <a [routerLink]="'/' + c.key + '/'" class="films__cat"><span>{{ c.title }}</span><small>{{ c.count }} films</small></a> }</div>
+</section>
+
+@let rv = sec('reviews');
+<bb-reviews [reviews]="reviews()" [eyebrow]="rv.eyebrow || 'Customer reviews'" [title]="rv.title || 'In their\n*own words.*'" [note]="rv.note || 'Video reviews from our couples are coming soon.'" />
+
+@let ex = sec('experience');
+<section class="experience" id="experience" aria-labelledby="exp-title">
+  <div class="experience__head"><p class="eyebrow">{{ ex.eyebrow }}</p><h2 class="display" id="exp-title" bbReveal><bb-lines [text]="ex.title" /></h2></div>
+  <div class="experience__body">
+    <div class="experience__media" aria-hidden="true">
+      <div class="experience__stack">@for (x of ex.steps || []; track $index) { <img [bbImg]="x.image" alt="" [class.is-active]="step() === $index" [class.was-active]="prev() === $index"> }</div>
+      <div class="experience__progress"><span [style.width.%]="((step() + 1) / ((ex.steps || []).length || 1)) * 100"></span></div>
+    </div>
+    <ol class="steps">
+      @for (x of ex.steps || []; track $index) {
+        <li class="step" [class.is-active]="step() === $index" [attr.data-step]="$index"><span class="step__n">0{{ $index + 1 }}</span><h3>{{ x.title }}</h3><p>{{ x.text }}</p></li>
+      }
+    </ol>
+  </div>
+</section>
+
+@let ab = sec('about');
+<section class="about" id="about" aria-labelledby="about-title">
+  <div class="about__grid">
+    <figure class="about__portrait media" data-anim="curtain" bbReveal bbParallax="8"><img [bbImg]="ab.image" alt="Busy Bee Studio — behind the lens"></figure>
+    <div class="about__text">
+      <p class="eyebrow eyebrow--light">{{ ab.eyebrow }}</p>
+      <h2 class="display display--light" id="about-title">@for (l of lines(ab.title); track $index) { <span [innerHTML]="l"></span> }</h2>
+      <p class="about__lead">{{ ab.lead }}</p>
+      <p>{{ ab.text }}</p>
+      <a routerLink="/about-us/" class="link-arrow link-arrow--light">Our story <span>→</span></a>
+    </div>
+  </div>
+</section>
+
+@let bt = sec('bts');
+<section class="bts" id="behind" aria-labelledby="bts-title">
+  <div class="section-head">
+    <p class="eyebrow">{{ bt.eyebrow }}</p>
+    <h2 class="display" id="bts-title" bbReveal><bb-lines [text]="bt.title" /></h2>
+    <p class="section-head__sub" data-reveal bbReveal>{{ bt.sub }}</p>
+  </div>
+  <div class="masonry">
+    @for (x of bt.items || []; track $index) {
+      <figure class="masonry__item media" data-anim="up" bbReveal data-cursor="View" tabindex="0" role="button" [attr.aria-label]="'View photo: ' + (x.alt || x.caption)" (click)="openBts($index)" (keydown.enter)="openBts($index)">
+        <img [bbImg]="x.image" [attr.alt]="x.alt || x.caption"><figcaption>{{ x.caption }}</figcaption></figure>
+    }
+  </div>
+</section>
+
+@let bo = sec('booth');
+<section class="booth" id="photo-booth" aria-labelledby="booth-title">
+  <div class="booth__marquee" aria-hidden="true"><div class="booth__marquee-track"><span>{{ marquee() }}&nbsp;</span><span>{{ marquee() }}&nbsp;</span></div></div>
+  <div class="booth__grid">
+    <div class="booth__text">
+      <p class="eyebrow">{{ bo.eyebrow }}</p>
+      <h2 class="display" id="booth-title" bbReveal><bb-lines [text]="bo.title" /></h2>
+      <p>{{ bo.text }}</p>
+      <a href="/contact-us/" class="btn btn--dark btn-glitter" bbLead="Photo Booth" bbMagnetic data-track="context_cta_click" data-track-label="add_photo_booth">Add a photo booth <span class="btn__arrow">→</span></a>
+    </div>
+    <div class="booth__pics" bbBooth>
+      @for (x of (bo.images || []).slice(0, 3); track $index) { <figure class="booth__pic" [class]="'booth__pic booth__pic--' + ($index + 1)"><img [bbImg]="x.image" [attr.alt]="x.alt || 'Photo booth moment'"></figure> }
+    </div>
+  </div>
+</section>
+
+@let te = sec('testimonials');
+<section class="testimonials" id="testimonials" aria-labelledby="testi-title" (touchstart)="ts($event)" (touchend)="te($event)">
+  <div class="testimonials__grid">
+    <figure class="testimonials__media" aria-hidden="true">@for (x of te.images || []; track $index) { <img [bbImg]="x.image" alt="" [class.is-active]="q() === $index"> }</figure>
+    <div class="testimonials__body">
+      <p class="eyebrow eyebrow--light" id="testi-title">{{ te.eyebrow }}</p>
+      <div class="quotes" aria-live="polite">
+        @for (r of quotes(); track $index) { <blockquote class="quote" [class.is-active]="q() === $index"><p>“{{ r.text }}”</p><cite>{{ r.name }} · {{ r.source }}</cite></blockquote> }
+      </div>
+      <div class="quotes__nav"><span class="quotes__count"><b>{{ (q() + 1 < 10 ? '0' : '') + (q() + 1) }}</b> / {{ (quotes().length < 10 ? '0' : '') + quotes().length }}</span>
+        <button class="quotes__btn" type="button" (click)="goManual(-1)" aria-label="Previous testimonial">←</button><button class="quotes__btn" type="button" (click)="goManual(1)" aria-label="Next testimonial">→</button></div>
+      <p class="quotes__src">Excerpts from verified reviews on <a [href]="site.settings().ratings?.google?.url" target="_blank" rel="noopener" class="link-underline">Google</a> and <a [href]="site.settings().ratings?.wedmegood?.url" target="_blank" rel="noopener" class="link-underline">WedMeGood</a>.</p>
+    </div>
+  </div>
+  <ul class="proof" aria-label="Why couples trust us">
+    @for (p of sec('proof').items || []; track $index) {
+      <li><strong>@if (p.suffix) { {{ p.value }}<small>{{ p.suffix }}</small> } @else { <em>{{ p.value }}</em> }</strong><span>{{ p.label }}</span></li>
+    }
+  </ul>
+</section>
+
+@let ins = sec('insta');
+<section class="insta" id="instagram" aria-labelledby="insta-title">
+  <div class="section-head section-head--row">
+    <div><p class="eyebrow">{{ ins.eyebrow }}</p><h2 class="display" id="insta-title" bbReveal><bb-lines [text]="ins.title" /></h2></div>
+    @if (site.social()[0]; as ig) { <a [href]="ig.url" target="_blank" rel="noopener" class="btn btn--dark btn-glitter" bbMagnetic data-track="instagram_click" data-track-label="wall">Follow our stories <span class="btn__arrow">→</span></a> }
+  </div>
+  <div class="insta__wall">
+    @for (t of ins.tiles || []; track $index) {
+      <a [href]="site.social()[0]?.url" target="_blank" rel="noopener" data-track="instagram_click" data-cursor="View" class="insta__tile media" data-anim="zoom" bbReveal><img [bbImg]="t.image" [attr.alt]="t.alt || t.label"><span>{{ t.label }}</span></a>
+    }
+  </div>
+</section>
+
+@let jn = sec('journal');
+<section class="journal" id="journal" aria-labelledby="journal-title">
+  <div class="section-head section-head--row">
+    <div><p class="eyebrow">{{ jn.eyebrow }}</p><h2 class="display" id="journal-title" bbReveal><bb-lines [text]="jn.title" /></h2></div>
+    <a routerLink="/blog/" class="link-arrow">All stories <span>→</span></a>
+  </div>
+  <div class="journal__grid">
+    @for (p of posts(); track p.slug; let first = $first) {
+      <article class="post" [class.post--lead]="first" bbReveal><a [routerLink]="'/' + p.slug + '/'" data-cursor="Explore">
+        <figure class="media" data-anim="up" bbReveal><img [bbImg]="p.cover" [attr.alt]="p.title"></figure>
+        <div class="post__meta"><span>{{ p.category }}</span><time [attr.datetime]="p.date">{{ fmtDate(p.date) }}</time></div>
+        <h3>{{ p.title }}</h3>@if (first) { <p>{{ p.excerpt }}</p> }
+        <span class="link-arrow">Read story <span>→</span></span></a></article>
+    }
+  </div>
+</section>
+
+@let lo = sec('location');
+<section class="location" id="location" aria-labelledby="loc-title">
+  <div class="location__grid">
+    <div>
+      <p class="eyebrow eyebrow--light">{{ lo.eyebrow }}</p>
+      <h2 class="display display--light" id="loc-title">@for (l of lines(lo.title); track $index) { <span [innerHTML]="l"></span> }</h2>
+      <div class="location__info">
+        <address><strong>{{ site.settings().name }}</strong><br>{{ site.address().line1 }},<br>{{ site.address().line2 }},<br>{{ site.address().city }}, {{ site.address().region }} {{ site.address().postal }}</address>
+        <p>{{ lo.text }}</p>
+        <ul class="location__links">
+          <li><a [href]="'tel:' + site.settings().phoneHref" data-track="phone_click"><bb-icon name="phone" /> {{ site.settings().phone }}</a></li>
+          @if (site.emails()[0]; as e) { <li><a [href]="'mailto:' + e" data-track="email_click"><bb-icon name="mail" /> {{ e }}</a></li> }
+          <li><span><bb-icon name="clock" /> @for (h of site.hours(); track $index) { {{ h.days }} {{ h.time }}@if (!$last) { · } }</span></li>
+          <li><a [href]="site.mapLink()" target="_blank" rel="noopener" data-track="map_click"><bb-icon name="pin" /> Get directions ↗</a></li>
+        </ul>
+      </div>
+    </div>
+    <bb-map />
+  </div>
+</section>
+
+<bb-faq [data]="sec('faq')" />
+
+@let en = sec('enquire');
+<section class="enquire" id="enquire" aria-labelledby="enq-title">
+  <div class="enquire__bg" aria-hidden="true"><img [bbImg]="en.image" alt=""></div>
+  <div class="enquire__grid">
+    <div class="enquire__intro">
+      <p class="eyebrow eyebrow--light">{{ en.eyebrow }}</p>
+      <h2 class="display display--light" id="enq-title">@for (l of lines(en.title); track $index) { <span [innerHTML]="l"></span> }</h2>
+      <p class="enquire__sub">{{ en.sub }}</p>
+      <div class="enquire__direct">
+        <a class="btn btn--wa btn-glitter" bbWa="photography" bbMagnetic data-track-label="enquiry_section"><bb-icon name="whatsapp" /> Chat with Busy Bee</a>
+        <a [href]="'tel:' + site.settings().phoneHref" class="link-underline link-underline--light" data-track="phone_click">or call {{ site.settings().phone }}</a>
+      </div>
+    </div>
+    <div class="enquire__panel"><bb-enquiry-form variant="short" idp="f" /></div>
+  </div>
+</section>

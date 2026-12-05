@@ -1,0 +1,36 @@
+<footer class="footer">
+  <div class="footer__big" aria-hidden="true">Busy Bee</div>
+  <div class="footer__grid">
+    <div>
+      <p class="footer__logo">Busy Bee <small>Studio</small></p>
+      <p class="footer__tag">Wedding, pre-wedding, maternity, kids, events &amp; commercial photography and films — Ghatkopar East, Mumbai.</p>
+      <p class="footer__h footer__h--gap">Follow, like &amp; subscribe</p>
+      <ul class="social" aria-label="Social media">
+        @for (x of site.social(); track x.url) {
+          <li><a [href]="x.url" target="_blank" rel="noopener" [attr.aria-label]="'Busy Bee Studio on ' + x.name" [attr.data-track]="x.icon + '_click'" data-track-label="footer"><bb-icon [name]="x.icon" /><span>{{ x.name }}</span></a></li>
+        }
+      </ul>
+    </div>
+    <nav aria-label="Photography">
+      <p class="footer__h">Photography</p>
+      <a routerLink="/photography/wedding/">Wedding</a><a routerLink="/photography/pre-wedding/">Pre Wedding</a><a routerLink="/photography/commercial/">Commercial</a><a routerLink="/photography/newborn-kids-maternity/">New Born, Kid's &amp; Maternity</a>
+    </nav>
+    <nav aria-label="Films and pages">
+      <p class="footer__h">Films</p>
+      <a routerLink="/highlights/">Highlights</a><a routerLink="/wedding-teasers/">Wedding Teasers</a><a routerLink="/pre-wedding-films/">Pre Wedding Films</a><a routerLink="/miscellaneous-films/">Miscellaneous Films</a>
+      <p class="footer__h footer__h--gap">Studio</p>
+      <a routerLink="/about-us/">About Us</a><a routerLink="/blog/">Blog</a><a routerLink="/contact-us/">Contact Us</a>
+    </nav>
+    <div>
+      <p class="footer__h">Visit &amp; contact</p>
+      <address class="footer__addr">{{ site.address().line1 }},<br>{{ site.address().line2 }},<br>{{ site.address().city }} {{ site.address().postal }}</address>
+      <a [href]="'tel:' + site.settings().phoneHref" data-track="phone_click">{{ site.settings().phone }}</a>
+      @for (e of site.emails(); track e) { <a [href]="'mailto:' + e" data-track="email_click">{{ e }}</a> }
+      <p class="footer__hours">@for (h of site.hours(); track $index) { {{ h.days }}: {{ h.time }}<br> }</p>
+    </div>
+  </div>
+  <div class="footer__base">
+    <p>© {{ year }} {{ site.settings().name || 'Busy Bee Studio' }}, Ghatkopar East, Mumbai.</p>
+    <a href="#top" class="link-underline" (click)="toTop($event)">Back to top ↑</a>
+  </div>
+</footer>

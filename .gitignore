@@ -1,0 +1,8 @@
+node_modules/
+client/node_modules/
+client/.angular/
+client/dist/
+uploads/
+.env
+*.log
+.jwt-secret

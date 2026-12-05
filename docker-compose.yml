@@ -1,0 +1,19 @@
+# One command local/production stack:  docker compose up -d   →  http://localhost:4000
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes: [mongo-data:/data/db]
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on: [mongo]
+    ports: ["4000:4000"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/busybee
+    volumes: [./uploads:/app/uploads]
+volumes:
+  mongo-data:

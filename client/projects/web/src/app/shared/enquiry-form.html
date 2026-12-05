@@ -1,0 +1,69 @@
+@if (!sent()) {
+<form class="form" novalidate (submit)="submit($event)" (focusin)="focus()" [attr.data-form]="variant()">
+  @if (variant() === 'full') {
+    <div class="form__row">
+      <ng-container *ngTemplateOutlet="field; context: { k: 'name', label: 'First name', type: 'text', req: true, ac: 'given-name' }" />
+      <ng-container *ngTemplateOutlet="field; context: { k: 'lastName', label: 'Last name', type: 'text', ac: 'family-name' }" />
+    </div>
+    <div class="form__row">
+      <ng-container *ngTemplateOutlet="field; context: { k: 'email', label: 'Email address', type: 'email', req: true, ac: 'email' }" />
+      <ng-container *ngTemplateOutlet="field; context: { k: 'phone', label: 'Contact number', type: 'tel', req: true, ac: 'tel', ph: '+91', im: 'tel' }" />
+    </div>
+  } @else {
+    <div class="form__row">
+      <ng-container *ngTemplateOutlet="field; context: { k: 'name', label: 'Name', type: 'text', req: true, ac: 'name' }" />
+      <ng-container *ngTemplateOutlet="field; context: { k: 'phone', label: 'Phone', type: 'tel', req: true, ac: 'tel', ph: '+91', im: 'tel' }" />
+    </div>
+    <ng-container *ngTemplateOutlet="field; context: { k: 'email', label: 'Email', type: 'email', ac: 'email' }" />
+  }
+
+  <fieldset class="field field--chips" [class.has-error]="errors()['eventType']">
+    <legend>Event type <span aria-hidden="true">*</span></legend>
+    <div class="chips">
+      @for (t of types; track t) {
+        <label><input type="radio" [name]="id('eventType')" [value]="t" [checked]="m()['eventType'] === t" (change)="set('eventType', t)"><span>{{ t }}</span></label>
+      }
+    </div>
+    @if (errors()['eventType']) { <p class="field__err" aria-live="polite">{{ errors()['eventType'] }}</p> }
+  </fieldset>
+
+  <div class="form__row">
+    <ng-container *ngTemplateOutlet="field; context: { k: 'date', label: variant() === 'full' ? 'Event start date' : 'Event date', type: 'date' }" />
+    @if (variant() === 'full') { <ng-container *ngTemplateOutlet="field; context: { k: 'endDate', label: 'Event end date', type: 'date' }" /> }
+    @else { <ng-container *ngTemplateOutlet="field; context: { k: 'location', label: 'Location', type: 'text', ph: 'e.g. Mumbai' }" /> }
+  </div>
+  <ng-container *ngTemplateOutlet="field; context: { k: 'story', label: variant() === 'full' ? 'Event details' : 'Tell us about your story', type: 'textarea', ph: variant() === 'full' ? 'e.g. If wedding, then specify all the ceremonies, rituals according to both the sides' : 'Events, guest count, venue, the vibe you’re dreaming of…' }" />
+  @if (variant() === 'full') {
+    <div class="form__row">
+      <ng-container *ngTemplateOutlet="field; context: { k: 'guests', label: 'Number of guests', type: 'number', im: 'numeric' }" />
+      <ng-container *ngTemplateOutlet="field; context: { k: 'location', label: 'Event venue', type: 'text', ph: 'Venue / city' }" />
+    </div>
+  }
+  <input type="text" name="company" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true" [value]="m()['company']" (input)="set('company', $any($event.target).value)">
+  <button type="submit" class="btn btn--light btn--block btn-glitter" bbMagnetic [disabled]="sending()">{{ sending() ? 'Sending…' : 'Start the conversation' }} <span class="btn__arrow">→</span></button>
+  <p class="form__legal">We'll only use your details to reply to your enquiry.</p>
+</form>
+} @else {
+<div class="success" data-success tabindex="-1" role="status">
+  <svg class="success__mark" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-15"/></svg>
+  <p class="success__title">We've got your story.</p>
+  <p>Thank you. The Busy Bee team will get in touch with you shortly.</p>
+  <div class="success__ctas">
+    <a class="btn btn--wa" [href]="waFromForm()" target="_blank" rel="noopener" data-track="whatsapp_click" data-track-label="success"><bb-icon name="whatsapp" /> Chat on WhatsApp</a>
+    <button type="button" class="btn btn--line-light" (click)="reset()">Send another</button>
+  </div>
+</div>
+}
+
+<ng-template #field let-k="k" let-label="label" let-type="type" let-req="req" let-ac="ac" let-ph="ph" let-im="im">
+  <div class="field" [class.has-error]="errors()[k]">
+    <label [for]="id(k)">{{ label }}@if (req) { <span aria-hidden="true"> *</span> }</label>
+    @if (type === 'textarea') {
+      <textarea [id]="id(k)" [name]="k" [rows]="variant() === 'modal' ? 2 : variant() === 'full' ? 4 : 3" [attr.placeholder]="ph || null" [value]="m()[k]" (input)="set(k, $any($event.target).value)" [attr.aria-invalid]="errors()[k] ? true : null" [attr.aria-describedby]="id(k) + '-err'"></textarea>
+    } @else {
+      <input [id]="id(k)" [name]="k" [type]="type" [attr.autocomplete]="ac || null" [attr.inputmode]="im || null" [attr.placeholder]="ph || null" [attr.min]="type === 'number' ? 0 : null"
+        [attr.required]="req ? true : null" [value]="m()[k]" (input)="set(k, $any($event.target).value)" [attr.aria-invalid]="errors()[k] ? true : null" [attr.aria-describedby]="id(k) + '-err'">
+    }
+    @if (errors()[k]) { <p class="field__err" [id]="id(k) + '-err'" aria-live="polite">{{ errors()[k] }}</p> }
+  </div>
+</ng-template>

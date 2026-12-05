@@ -1,0 +1,31 @@
+{
+  "name": "busybee-studio-mean",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Busy Bee Studio — Angular SSR website + admin portal on Node/Express + MongoDB (MEAN)",
+  "scripts": {
+    "install:all": "npm install && npm --prefix client install",
+    "build": "npm --prefix client run build:all",
+    "seed": "node server/seed/seed.mjs",
+    "start": "node server/index.mjs",
+    "dev:api": "node --watch server/index.mjs",
+    "dev:web": "npm --prefix client run start:web",
+    "dev:admin": "npm --prefix client run start:admin"
+  },
+  "engines": {
+    "node": ">=22.22"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "compression": "^1.8.2",
+    "dotenv": "^18.0.4",
+    "express": "^5.2.1",
+    "helmet": "^8.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^8.24.4",
+    "multer": "^2.4.0",
+    "nodemailer": "^10.0.11",
+    "sharp": "^0.35.5"
+  }
+}

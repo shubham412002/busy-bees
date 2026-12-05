@@ -1,0 +1,43 @@
+<header class="nav" data-nav [class.is-compact]="compact()" [class.is-hidden]="hidden()" [class.is-locked]="locked()">
+  <a routerLink="/" class="nav__logo" aria-label="Busy Bee Studio — home"><span>Busy Bee</span><small>Studio</small></a>
+  <nav aria-label="Primary">
+    <ul class="nav__links">
+      @for (item of site.nav(); track item.label) {
+        @if (item.children) {
+          <li class="nav__item has-dd" [class.is-current]="groupCurrent(item)" [class.is-open]="openDd() === item.label" (mouseleave)="openDd.set(null)">
+            <button class="nav__dd-btn" type="button" [attr.aria-expanded]="openDd() === item.label" (click)="toggleDd(item.label)">{{ item.label }}<span aria-hidden="true">▾</span></button>
+            <ul class="nav__dd">
+              @for (c of item.children; track c.href) { <li><a [routerLink]="c.href" [attr.aria-current]="isCurrent(c.href) ? 'page' : null">{{ c.label }}</a></li> }
+            </ul>
+          </li>
+        } @else {
+          <li class="nav__item" [class.is-current]="isCurrent(item.href)"><a [routerLink]="item.href" [attr.aria-current]="isCurrent(item.href) ? 'page' : null">{{ item.label }}</a></li>
+        }
+      }
+    </ul>
+  </nav>
+  <a href="/contact-us/" class="btn btn--ghost btn--sm nav__cta" bbLead bbMagnetic data-track="nav_enquire">Enquire now</a>
+  <button class="nav__burger" type="button" [attr.aria-label]="menuOpen() ? 'Close menu' : 'Open menu'" [attr.aria-expanded]="menuOpen()" aria-controls="menu" (click)="toggleMenu()"><span></span><span></span></button>
+</header>
+
+@if (menuVisible()) {
+<div class="menu" id="menu" data-lenis-prevent role="dialog" aria-modal="true" aria-label="Menu" [class.is-open]="menuOpen()">
+  <nav class="menu__links" aria-label="Mobile">
+    @for (item of site.nav(); track item.label; let i = $index) {
+      @if (item.children) {
+        <div class="menu__group">
+          <button class="menu__toggle" type="button" [attr.aria-expanded]="openGroup() === item.label" (click)="openGroup.set(openGroup() === item.label ? null : item.label)"><i>0{{ i + 1 }}</i>{{ item.label }}<span aria-hidden="true">+</span></button>
+          <div class="menu__sub">@for (c of item.children; track c.href) { <a [routerLink]="c.href">{{ c.label }}</a> }</div>
+        </div>
+      } @else {
+        <a [routerLink]="item.href" class="menu__link"><i>0{{ i + 1 }}</i>{{ item.label }}</a>
+      }
+    }
+  </nav>
+  <div class="menu__foot">
+    <a [href]="'tel:' + site.settings().phoneHref" data-track="phone_click">{{ site.settings().phone }}</a>
+    <a bbWa="photography" data-track-label="menu">WhatsApp</a>
+    @if (site.social()[0]; as ig) { <a [href]="ig.url" target="_blank" rel="noopener" data-track="instagram_click">{{ ig.name }}</a> }
+  </div>
+</div>
+}
