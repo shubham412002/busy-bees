@@ -4,8 +4,11 @@ import { Site } from './site';
 
 export interface SeoInput {
   title?: string; description?: string; image?: string; path: string;
-  type?: string; noindex?: boolean; schema?: any[];
+  type?: string; noindex?: boolean; schema?: any[]; imageAlt?: string;
 }
+
+/** Google shows ~60 title chars and ~160 description chars — trim on a word boundary instead of mid-word */
+const clip = (v: string, n: number) => { v = String(v || '').replace(/\s+/g, ' ').trim(); if (v.length <= n) return v; const c = v.slice(0, n - 1); return c.slice(0, Math.max(c.lastIndexOf(' '), n - 20)).replace(/[\s,.;:–—-]+$/, '') + '…'; };
 
 const ORIGIN = 'https://busybeestudio.in';
 
@@ -19,8 +22,10 @@ export class Seo {
 
   set(i: SeoInput) {
     const s = this.site.settings();
-    const title = i.title || s.name || 'Busy Bee Studio';
-    const desc = (i.description || '').slice(0, 300);
+    const name = s.name || 'Busy Bee Studio';
+    const title = clip(i.title || name, 70);
+    // never ship an empty description: fall back to the site tagline so every page has a unique-ish snippet
+    const desc = clip(i.description || `${title.replace(/\s*[|—-]\s*Busy Bee Studio.*$/i, '')} — ${s.tagline || 'Candid wedding photography, pre-wedding shoots and wedding films by Busy Bee Studio, Ghatkopar East, Mumbai.'}`, 160);
     const url = ORIGIN + (i.path.endsWith('/') ? i.path : i.path + '/');
     const img = this.abs(i.image || s.ogImage || '');
     this.title.setTitle(title);
@@ -28,7 +33,8 @@ export class Seo {
       ['description', desc], ['robots', i.noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large, max-snippet:-1'],
       ['og:type', i.type || 'website', true], ['og:site_name', s.name || 'Busy Bee Studio', true], ['og:locale', 'en_IN', true],
       ['og:title', title, true], ['og:description', desc, true], ['og:url', url, true], ['og:image', img, true],
-      ['twitter:card', 'summary_large_image'], ['twitter:title', title], ['twitter:description', desc], ['twitter:image', img],
+      ['og:image:alt', i.imageAlt || title, true], ['og:image:secure_url', img, true],
+      ['twitter:card', 'summary_large_image'], ['twitter:title', title], ['twitter:description', desc], ['twitter:image', img], ['twitter:image:alt', i.imageAlt || title],
       ['geo.region', 'IN-MH'], ['geo.placename', 'Ghatkopar East, Mumbai']
     ];
     if (s.geo?.lat) tags.push(['geo.position', `${s.geo.lat};${s.geo.lng}`], ['ICBM', `${s.geo.lat}, ${s.geo.lng}`]);
@@ -46,6 +52,14 @@ export class Seo {
   }
 
   abs(u: string) { return !u ? '' : /^https?:/.test(u) ? u : ORIGIN + (u.startsWith('/') ? u : '/' + u); }
+
+  /** schema.org VideoObject for a film — makes the films eligible for Google video results */
+  video(f: any) {
+    return { '@type': 'VideoObject', name: `${f.title}${f.type ? ' — ' + f.type : ''}`, description: `${f.type || 'Wedding film'} of ${f.title}, filmed by Busy Bee Studio, Mumbai.`,
+      thumbnailUrl: [`https://i.ytimg.com/vi/${f.youtubeId}/hqdefault.jpg`, `https://i.ytimg.com/vi/${f.youtubeId}/maxresdefault.jpg`],
+      uploadDate: f.publishedAt || f.createdAt, embedUrl: `https://www.youtube.com/embed/${f.youtubeId}`, url: `https://www.youtube.com/watch?v=${f.youtubeId}`,
+      publisher: { '@id': ORIGIN + '/#business' } };
+  }
 
   crumbs(items: { label: string; href: string }[]) {
     return { '@type': 'BreadcrumbList', itemListElement: items.map((it, n) => ({ '@type': 'ListItem', position: n + 1, name: it.label, item: ORIGIN + it.href })) };

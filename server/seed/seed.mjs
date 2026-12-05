@@ -39,8 +39,8 @@ await Project.create({ category: "kids", slug: "little-ones", title: "Little one
 const homeFeatured = new Set([FILMS.highlights.live[0].id, FILMS["pre-wedding-films"].live[2].id, FILMS.highlights.live[1].id, FILMS["wedding-teasers"].live[1].id, FILMS["miscellaneous-films"].live[0].id]);
 for (const [cat, d] of Object.entries(FILMS)) {
   order = 0;
-  for (const f of d.live) await Film.create({ category: cat, youtubeId: f.id, title: f.title, type: f.type, pinned: true, featured: homeFeatured.has(f.id), order: order++ });
-  for (const f of d.more) await Film.create({ category: cat, youtubeId: f.id, title: f.title, type: f.type, pinned: false, featured: false, order: order++ });
+  for (const f of d.live) await Film.create({ category: cat, youtubeId: f.id, title: f.title, type: f.type, pinned: true, featured: homeFeatured.has(f.id), order: order++, source: "seed" });
+  for (const f of d.more) await Film.create({ category: cat, youtubeId: f.id, title: f.title, type: f.type, pinned: false, featured: false, order: order++, source: "seed" });
 }
 
 /* ---------------- reviews ---------------- */

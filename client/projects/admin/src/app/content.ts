@@ -1,5 +1,6 @@
 import { Component, computed, inject, input, signal, effect } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { DatePipe } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { AdminApi, Auth, Toast, clone, fmt, move, slugify, thumb, ytId } from './core';
 import { Fields, ImagesManager, MediaField } from './shared';
@@ -194,29 +195,65 @@ export class GalleryEdit {
    Films
    ====================================================================== */
 @Component({
-  selector: 'adm-films', imports: [FormsModule],
-  template: `<div class="page-head"><h1>Films</h1><p class="muted">Paste any YouTube link. “Top of page” films show first on their page; “Home” films appear in the home page film strip.</p></div>
-  <div class="tabs">@for (c of cats(); track c[0]) { <button [class.is-active]="cat() === c[0]" (click)="cat.set(c[0]); load()">{{ c[1] }}</button> }</div>
-  <section class="card add-row">
-    <input class="input" placeholder="YouTube link or ID" [(ngModel)]="nf.youtubeId">
-    <input class="input" placeholder="Couple / title (e.g. Riya & Purav)" [(ngModel)]="nf.title">
-    <input class="input" placeholder="Type (Highlight, Teaser…)" [(ngModel)]="nf.type">
-    <button class="btn btn--primary" (click)="add()">+ Add film</button>
+  selector: 'adm-films', imports: [FormsModule, DatePipe],
+  template: `<div class="page-head"><h1>Films</h1><p class="muted">New videos on your YouTube channel are added here automatically. Videos YouTube won't play on other websites are hidden from the site for you.</p></div>
+  <section class="card yt-sync">
+    <div class="yt-sync__info">
+      <span class="yt-sync__logo" aria-hidden="true">▶</span>
+      <div>
+        <b>YouTube channel sync</b>
+        <p class="muted">
+          @if (yt(); as y) {
+            Auto-sync {{ y.autoSyncHours ? 'every ' + y.autoSyncHours + ' h' : 'is off' }} · {{ y.apiKey ? 'whole channel (API key)' : 'latest 15 uploads (RSS)' }}
+            @if (y.last; as l) { · last run {{ l.at | date: 'd MMM, h:mm a' }} — @if (l.ok) { {{ l.added }} new, {{ l.hidden }} hidden } @else { <span class="err">{{ l.error }}</span> } }
+          } @else { Loading… }
+        </p>
+      </div>
+    </div>
+    <div class="yt-sync__stats">
+      <span class="pill pill--ok" title="Plays on the website">{{ count('ok') }} playing</span>
+      <button class="pill pill--err" [class.is-on]="status() === 'hidden'" (click)="toggleHidden()" title="Show the hidden videos">{{ count('unavailable') + count('no-embed') }} hidden</button>
+      <span class="pill" title="Not checked yet">{{ count('unknown') }} unchecked</span>
+    </div>
+    <div class="row">
+      <button class="btn btn--sm" (click)="check()" [disabled]="busy()">{{ busy() === 'check' ? 'Checking…' : 'Check all videos' }}</button>
+      <button class="btn btn--sm btn--primary" (click)="sync()" [disabled]="busy()">{{ busy() === 'sync' ? 'Syncing…' : 'Sync from YouTube now' }}</button>
+    </div>
   </section>
+  @if (status() !== 'hidden') {
+    <div class="tabs">@for (c of cats(); track c[0]) { <button [class.is-active]="cat() === c[0]" (click)="cat.set(c[0]); load()">{{ c[1] }}</button> }</div>
+    <section class="card add-row">
+      <input class="input" placeholder="YouTube link or ID" [(ngModel)]="nf.youtubeId">
+      <input class="input" placeholder="Couple / title (e.g. Riya & Purav)" [(ngModel)]="nf.title">
+      <input class="input" placeholder="Type (Highlight, Teaser…)" [(ngModel)]="nf.type">
+      <button class="btn btn--primary" (click)="add()" [disabled]="adding()">{{ adding() ? 'Checking video…' : '+ Add film' }}</button>
+    </section>
+  } @else {
+    <p class="note">These videos are hidden from the website because YouTube says they are deleted, private, or not allowed to play on other websites. To bring one back, open it in YouTube Studio, make it Public and tick “Allow embedding”, then press <b>Check all videos</b>. Or remove it here.</p>
+  }
   <div class="films-list">
     @for (f of rows(); track f._id; let i = $index) {
-      <div class="film-row">
-        <img [src]="'https://i.ytimg.com/vi/' + f.youtubeId + '/mqdefault.jpg'" alt="">
-        <input class="input input--sm" [(ngModel)]="f.title" (change)="save(f)">
-        <input class="input input--sm" [(ngModel)]="f.type" (change)="save(f)">
-        <label class="chip" title="Pin to the top of the page"><input type="checkbox" [(ngModel)]="f.pinned" (change)="save(f)"><span>Top of page</span></label>
-        <label class="chip" title="Show on the home page"><input type="checkbox" [(ngModel)]="f.featured" (change)="save(f)"><span>Home</span></label>
-        <label class="chip"><input type="checkbox" [(ngModel)]="f.published" (change)="save(f)"><span>Visible</span></label>
-        <a class="icon-btn" [href]="'https://youtu.be/' + f.youtubeId" target="_blank" rel="noopener" title="Watch">▶</a>
-        <button class="icon-btn" (click)="shift(i, -1)">↑</button><button class="icon-btn" (click)="shift(i, 1)">↓</button>
-        <button class="icon-btn icon-btn--danger" (click)="del(f)">✕</button>
+      <div class="film-row" [class.is-bad]="f.status === 'unavailable' || f.status === 'no-embed'">
+        <span class="film-row__thumb">
+          <img [src]="'https://i.ytimg.com/vi/' + f.youtubeId + '/mqdefault.jpg'" alt="" loading="lazy">
+          @if (f.source === 'youtube') { <span class="film-row__new" title="Imported from your channel">auto</span> }
+        </span>
+        <input class="input input--sm" [(ngModel)]="f.title" (change)="save(f)" aria-label="Title">
+        <input class="input input--sm" [(ngModel)]="f.type" (change)="save(f)" aria-label="Type">
+        @if (status() === 'hidden') {
+          <select class="input input--sm" [(ngModel)]="f.category" (change)="save(f)">@for (c of cats(); track c[0]) { <option [value]="c[0]">{{ c[1] }}</option> }</select>
+          <span class="pill pill--err">{{ f.status === 'no-embed' ? 'Embedding off' : 'Unavailable' }}</span>
+        } @else {
+          <select class="input input--sm film-row__cat" [(ngModel)]="f.category" (change)="save(f, true)" title="Move to another films page">@for (c of cats(); track c[0]) { <option [value]="c[0]">{{ c[1] }}</option> }</select>
+          <label class="chip" title="Pin to the top of the page"><input type="checkbox" [(ngModel)]="f.pinned" (change)="save(f)"><span>Top</span></label>
+          <label class="chip" title="Show on the home page"><input type="checkbox" [(ngModel)]="f.featured" (change)="save(f)"><span>Home</span></label>
+          <label class="chip"><input type="checkbox" [(ngModel)]="f.published" (change)="save(f)"><span>Visible</span></label>
+        }
+        <a class="icon-btn" [href]="'https://youtu.be/' + f.youtubeId" target="_blank" rel="noopener" title="Open on YouTube">▶</a>
+        @if (status() !== 'hidden') { <button class="icon-btn" (click)="shift(i, -1)" title="Move up">↑</button><button class="icon-btn" (click)="shift(i, 1)" title="Move down">↓</button> }
+        <button class="icon-btn icon-btn--danger" (click)="del(f)" title="Remove">✕</button>
       </div>
-    }
+    } @empty { <p class="muted empty">{{ status() === 'hidden' ? 'Nothing hidden — every video plays.' : 'No films on this page yet.' }}</p> }
   </div>`
 })
 export class FilmsAdmin {
@@ -224,16 +261,47 @@ export class FilmsAdmin {
   private toast = inject(Toast);
   readonly cats = signal<string[][]>([]);
   readonly cat = signal('highlights');
+  readonly status = signal<'' | 'hidden'>('');
   readonly rows = signal<any[]>([]);
+  readonly yt = signal<any>(null);
+  readonly busy = signal<'' | 'sync' | 'check'>('');
+  readonly adding = signal(false);
   nf: any = { youtubeId: '', title: '', type: '' };
   constructor() { this.api.schema().then((s) => this.cats.set(Object.entries(s.filmCats) as any)); this.load(); }
-  async load() { this.rows.set(await this.api.list('films', { category: this.cat() })); }
+  count(k: string) { return this.yt()?.counts?.[k] || 0; }
+  async load() {
+    this.api.raw('GET', 'films/youtube').then((y) => this.yt.set(y)).catch(() => {});
+    if (this.status() === 'hidden') {
+      const [a, b] = await Promise.all([this.api.list('films', { status: 'unavailable' }), this.api.list('films', { status: 'no-embed' })]);
+      this.rows.set([...a, ...b]);
+    } else this.rows.set(await this.api.list('films', { category: this.cat() }));
+  }
+  toggleHidden() { this.status.set(this.status() === 'hidden' ? '' : 'hidden'); this.load(); }
+  async sync() {
+    this.busy.set('sync');
+    try {
+      const r: any = await this.api.raw('POST', 'films/youtube/sync');
+      this.toast.ok(r.added.length ? `Added ${r.added.length} new video${r.added.length > 1 ? 's' : ''} from YouTube` : 'Up to date — no new videos on the channel');
+      if (r.check?.hidden) this.toast.show(`${r.check.hidden} video(s) can't play and are hidden from the site`, 'err');
+    } catch (e) { this.toast.err(e); }
+    this.busy.set(''); this.load();
+  }
+  async check() {
+    this.busy.set('check');
+    try {
+      const r: any = await this.api.raw('POST', 'films/youtube/check');
+      this.toast.ok(`Checked ${r.checked} videos — ${r.ok} play, ${r.hidden} hidden` + (r.unknown ? `, ${r.unknown} couldn't be reached` : ''));
+    } catch (e) { this.toast.err(e); }
+    this.busy.set(''); this.load();
+  }
   async add() {
     if (!ytId(this.nf.youtubeId)) return this.toast.show('Paste a valid YouTube link', 'err');
     if (!this.nf.title) return this.toast.show('Add a title', 'err');
+    this.adding.set(true);
     try { await this.api.create('films', { ...this.nf, category: this.cat() }); this.nf = { youtubeId: '', title: '', type: '' }; this.load(); this.toast.ok('Film added'); } catch (e) { this.toast.err(e); }
+    this.adding.set(false);
   }
-  async save(f: any) { try { await this.api.update('films', f._id, f); this.toast.ok('Saved'); } catch (e) { this.toast.err(e); } }
+  async save(f: any, reload = false) { try { await this.api.update('films', f._id, f); this.toast.ok('Saved'); if (reload) this.load(); } catch (e) { this.toast.err(e); } }
   async shift(i: number, d: number) { const a = move(this.rows(), i, d); this.rows.set(a); await this.api.reorder('films', a.map((x) => x._id)); }
   async del(f: any) { if (!confirm(`Remove "${f.title}"?`)) return; await this.api.remove('films', f._id); this.load(); }
 }

@@ -188,7 +188,7 @@ export class Films {
   constructor() {
     effect(() => { const d = this.data(); if (!d) return; const p = d.page || {}; const all = [...(d.pinned || []), ...(d.more || [])];
       this.seo.set({ path: '/' + d.key + '/', title: p.seo?.title, description: p.seo?.description, image: p.seo?.ogImage || p.hero?.image,
-        schema: [this.seo.crumbs(this.crumbs()), { '@type': 'ItemList', name: d.title, itemListElement: all.map((x: any, i: number) => ({ '@type': 'ListItem', position: i + 1, name: `${x.title} — ${x.type}`, url: `https://www.youtube.com/watch?v=${x.youtubeId}` })) }] });
+        schema: [this.seo.crumbs(this.crumbs()), { '@type': 'ItemList', name: d.title, numberOfItems: all.length, itemListElement: all.slice(0, 40).map((x: any, i: number) => ({ '@type': 'ListItem', position: i + 1, item: this.seo.video(x) })) }] });
     });
   }
 }

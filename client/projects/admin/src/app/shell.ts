@@ -92,6 +92,16 @@ export class Shell {
       <a routerLink="/reviews" class="stat"><b>{{ d.reviews }}</b><span>Reviews</span></a>
       <a routerLink="/blog" class="stat"><b>{{ d.posts }}</b><span>Blog posts</span></a>
     </div>
+    @if (yt(); as y) {
+      <section class="card yt-sync">
+        <div class="yt-sync__info"><span class="yt-sync__logo" aria-hidden="true">▶</span>
+          <div><b>YouTube films</b>
+            <p class="muted">{{ y.counts?.ok || 0 }} playing on the site · new channel uploads are added {{ y.autoSyncHours ? 'every ' + y.autoSyncHours + ' hours' : 'manually (auto-sync off)' }}
+              @if (y.last?.ok && y.last.added) { · {{ y.last.added }} added on the last run }</p></div></div>
+        @if ((y.counts?.unavailable || 0) + (y.counts?.['no-embed'] || 0); as bad) { <a routerLink="/films" class="pill pill--err">{{ bad }} hidden: can't play</a> }
+        <a routerLink="/films" class="btn btn--sm">Manage films</a>
+      </section>
+    }
     <section class="card">
       <div class="card__head"><h2>Latest enquiries</h2><a routerLink="/enquiries" class="btn btn--sm">View all</a></div>
       <table class="table"><thead><tr><th>Received</th><th>Name</th><th>Event</th><th>Phone</th><th>Status</th></tr></thead><tbody>
@@ -110,5 +120,9 @@ export class Dashboard {
   private api = inject(AdminApi);
   readonly s = signal<any>(null);
   readonly fmt = fmt;
-  constructor() { this.api.raw('GET', 'stats').then((d) => this.s.set(d)).catch(() => {}); }
+  readonly yt = signal<any>(null);
+  constructor() {
+    this.api.raw('GET', 'stats').then((d) => this.s.set(d)).catch(() => {});
+    this.api.raw('GET', 'films/youtube').then((d) => this.yt.set(d)).catch(() => {});
+  }
 }

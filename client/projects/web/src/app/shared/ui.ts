@@ -92,6 +92,7 @@ export class CtaBand { readonly text = input(''); readonly sub = input(''); read
   template: `<button class="film" type="button" data-cursor="Play" data-anim="up" bbReveal [attr.aria-label]="'Play film: ' + film().title + ' — ' + film().type" (click)="play()">
     <span class="film__thumb"><img [bbImg]="thumb()" [w]="480" [h]="360" alt=""></span>
     <span class="film__play" aria-hidden="true"></span>
+    @if (isNew()) { <span class="film__new">New</span> }
     <span class="film__meta"><small>{{ film().type }}</small>{{ film().title }}</span>
   </button>`
 })
@@ -99,6 +100,8 @@ export class FilmCard {
   readonly film = input.required<any>();
   private lb = inject(Lightbox);
   readonly thumb = computed(() => ytThumb(this.film().youtubeId));
+  /** uploaded to YouTube in the last 45 days */
+  readonly isNew = computed(() => { const d = this.film().publishedAt; return !!d && Date.now() - new Date(d).getTime() < 45 * 864e5; });
   play() { this.lb.openVideo(this.film().youtubeId, `${this.film().title} — ${this.film().type}`); (window as any).dataLayer?.push({ event: 'video_play', video: this.film().youtubeId }); }
 }
 

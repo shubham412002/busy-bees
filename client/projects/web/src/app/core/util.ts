@@ -17,17 +17,17 @@ export const paras = (s: string = '') => String(s || '').split(/\n{2,}/).map((p)
 
 /** Width/height from filenames like "photo-1030x686-1.jpg" (both old WP files and new uploads use this). */
 export function dims(url: string = '', fallback: [number, number] = [1200, 800]): [number, number] {
-  const m = String(url).match(/(\d{3,4})x(\d{3,4})/);
+  const m = String(url).match(/(\d{3,5})x(\d{3,5})/);
   return m ? [+m[1], +m[2]] : fallback;
 }
 
-/** srcset for images processed by the admin uploader (/uploads/..-WxH.webp → -w480/-w960/-w1600 variants). */
+/** srcset for images processed by the admin uploader (/uploads/..-WxH.webp → -w480/-w960/-w1600/-w2400 variants). */
 export function srcset(url: string = ''): string | null {
   if (!url.startsWith('/uploads/') || !url.endsWith('.webp')) return null;
   const [w] = dims(url, [0, 0]);
   if (!w) return null;
   const base = url.slice(0, -5);
-  const parts = [480, 960, 1600].filter((x) => x < w).map((x) => `${base}-w${x}.webp ${x}w`);
+  const parts = [480, 960, 1600, 2400].filter((x) => x < w).map((x) => `${base}-w${x}.webp ${x}w`);
   parts.push(`${url} ${w}w`);
   return parts.join(', ');
 }

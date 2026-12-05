@@ -24,6 +24,12 @@ export const CONFIG = {
     host: env("SMTP_HOST", ""), port: +env("SMTP_PORT", 587), secure: env("SMTP_SECURE", "false") === "true",
     user: env("SMTP_USER", ""), pass: env("SMTP_PASS", ""), from: env("SMTP_FROM", "")
   },
+  youtube: {
+    channel: env("YOUTUBE_CHANNEL", "UCY6fARSP-m-AYPYx6X7bz2g"), // @busybee.studio — handle, URL or UC… ID
+    apiKey: env("YOUTUBE_API_KEY", ""),                          // optional: imports the whole channel, not just the latest 15
+    autoSyncHours: +env("YOUTUBE_SYNC_HOURS", 6),                 // 0 = off
+    includeShorts: env("YOUTUBE_INCLUDE_SHORTS", "false") === "true"
+  },
   webDist: path.resolve(ROOT, "client/dist/web"),
   adminDist: path.resolve(ROOT, "client/dist/admin/browser"),
   trustProxy: env("TRUST_PROXY", "loopback"),

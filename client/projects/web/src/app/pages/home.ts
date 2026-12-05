@@ -66,7 +66,8 @@ export class Home {
       const p = d.page || {};
       this.seo.set({ path: '/', title: p.seo?.title, description: p.seo?.description, image: p.seo?.ogImage || this.sec('hero').image,
         schema: [{ '@type': 'FAQPage', mainEntity: (this.sec('faq').items || []).map((x: any) => ({ '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: x.a } })) },
-          { '@type': 'WebPage', url: 'https://busybeestudio.in/', name: p.seo?.title }] });
+          { '@type': 'WebPage', url: 'https://busybeestudio.in/', name: p.seo?.title },
+          ...(d.films || []).map((f: any) => this.seo.video(f))] });
     });
     const destroy = inject(DestroyRef);
     afterNextRender(() => {

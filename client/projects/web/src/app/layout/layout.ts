@@ -265,7 +265,10 @@ export class LeadModal {
     <button class="lightbox__nav lightbox__nav--prev" type="button" (click)="lb.step(-1)" aria-label="Previous photo">←</button>
     <div class="lightbox__stage" data-stage>
       @if (lb.video(); as v) {
-        @if (v.id) { <iframe [src]="yt(v.id)" [title]="v.title" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe> }
+        @if (v.id) {
+          <iframe [src]="yt(v.id)" [title]="v.title" allow="autoplay; encrypted-media; picture-in-picture; fullscreen; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+          <a class="lightbox__yt" [href]="'https://www.youtube.com/watch?v=' + v.id" target="_blank" rel="noopener" data-track="youtube_click">Watch on YouTube <span>↗</span></a>
+        }
         @else { <video [src]="v.src" controls autoplay playsinline style="max-width:100%;max-height:100%"></video> }
       } @else if (cur(); as im) { <img [src]="im.url" [alt]="im.alt || ''"> }
     </div>
@@ -294,7 +297,11 @@ export class LightboxView {
       [i + 1, i - 1].forEach((k) => { const x = ims[(k + ims.length) % ims.length]; if (x) new Image().src = x.url; });
     });
   }
-  yt(id: string) { return this.san.bypassSecurityTrustResourceUrl(`https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&rel=0&modestbranding=1`); }
+  // youtube.com/embed (not -nocookie) + origin + a referrer: YouTube now refuses embeds it can't identify ("Video unavailable" / error 153)
+  yt(id: string) {
+    const origin = typeof location !== 'undefined' ? `&origin=${encodeURIComponent(location.origin)}` : '';
+    return this.san.bypassSecurityTrustResourceUrl(`https://www.youtube.com/embed/${encodeURIComponent(id)}?autoplay=1&rel=0&playsinline=1&enablejsapi=0${origin}`);
+  }
   bg(e: MouseEvent) { const t = e.target as HTMLElement; if (t.classList.contains('lightbox') || t.hasAttribute('data-stage')) this.lb.close(); }
   key(e: KeyboardEvent) {
     if (e.key === 'Escape') this.lb.close();

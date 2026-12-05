@@ -6,6 +6,7 @@ import { Setting, Page, Project, Film, Review, Post, Media, Enquiry, User } from
 import { asyncH, requireAuth, requireAdmin, signToken, rateLimit, slugify, youtubeId, clean, HttpError } from "../lib/util.mjs";
 import { saveImage, saveFile, importRemote, removeMediaFiles } from "../lib/media.mjs";
 import { SECTION_DEFS, SETTINGS_DEF } from "../shared/sections.mjs";
+import { syncChannel, checkAllFilms, checkVideo, lastSync } from "../lib/youtube.mjs";
 import { bustCache, getSettings, FILM_CATS, PHOTO_CATS } from "./public.mjs";
 
 export const adminRouter = express.Router();
@@ -108,8 +109,28 @@ const uniqueSlug = (Model, extra = {}) => async (b, id) => {
 function extra(fn) { return fn; }
 
 crud("projects", Project, { filters: ["category"], search: ["title", "slug"], prepare: uniqueSlug(Project, extra((b) => (b.category ? { category: b.category } : {}))) });
-crud("films", Film, { filters: ["category"], search: ["title", "type"], prepare: async (b) => {
-  if (b.youtubeId !== undefined) { const id = youtubeId(b.youtubeId); if (!id) throw new HttpError(400, "Paste a valid YouTube link or 11-character video ID."); b.youtubeId = id; }
+/* films ↔ YouTube: pull new channel uploads + hide videos that can't play (must be above the generic /films/:id route) */
+adminRouter.get("/films/youtube", asyncH(async (req, res) => {
+  const [counts, last] = await Promise.all([Film.aggregate([{ $group: { _id: "$status", n: { $sum: 1 } } }]), Promise.resolve(lastSync())]);
+  res.json({ counts: Object.fromEntries(counts.map((c) => [c._id || "unknown", c.n])), last, channel: CONFIG.youtube.channel, apiKey: !!CONFIG.youtube.apiKey, autoSyncHours: CONFIG.youtube.autoSyncHours });
+}));
+adminRouter.post("/films/youtube/sync", asyncH(async (req, res) => {
+  try { res.json(await syncChannel()); } catch (e) { throw new HttpError(502, `YouTube sync failed: ${e.message}`); }
+}));
+adminRouter.post("/films/youtube/check", asyncH(async (req, res) => res.json(await checkAllFilms())));
+crud("films", Film, { filters: ["category", "status"], search: ["title", "type", "youtubeId"], prepare: async (b, id) => {
+  if (b.youtubeId !== undefined) {
+    const yt = youtubeId(b.youtubeId); if (!yt) throw new HttpError(400, "Paste a valid YouTube link or 11-character video ID.");
+    b.youtubeId = yt;
+    const prev = id ? await Film.findById(id).select("youtubeId").lean() : null;
+    if (!prev || prev.youtubeId !== yt) {
+      const status = await checkVideo(yt);
+      if (status === "unavailable") throw new HttpError(400, "That video is deleted, private or the link is wrong — YouTube says it's unavailable.");
+      if (status === "no-embed") throw new HttpError(400, "That video can't play on other websites. In YouTube Studio open the video › Show more › tick “Allow embedding”, then try again.");
+      b.status = status; b.checkedAt = new Date();
+      if (!id) { const dup = await Film.findOne({ youtubeId: yt }).lean(); if (dup) throw new HttpError(400, `This video is already in Films (“${dup.title}”, ${FILM_CATS[dup.category]}).`); }
+    }
+  }
   return b;
 }});
 crud("reviews", Review, { search: ["name", "text"], prepare: async (b) => { if (b.youtubeId) b.youtubeId = youtubeId(b.youtubeId) || ""; return b; } });

@@ -8,10 +8,12 @@ import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 import { pathToFileURL } from "node:url";
 import { CONFIG } from "./config.mjs";
-import { User, Project, Post, Setting } from "./models.mjs";
+import { User, Project, Post, Setting, Film } from "./models.mjs";
 import { publicRouter, FILM_CATS } from "./routes/public.mjs";
 import { adminRouter } from "./routes/admin.mjs";
 import { runSeed } from "./seed/seed.mjs";
+import { startAutoSync, LIVE_FILM } from "./lib/youtube.mjs";
+import { HttpError } from "./lib/util.mjs";
 
 const app = express();
 app.set("trust proxy", CONFIG.trustProxy);
@@ -32,7 +34,7 @@ app.use("/api", (req, res) => res.status(404).json({ error: "Not found" }));
 app.use("/api", (err, req, res, next) => {
   const status = err.status || (err.name === "ValidationError" || err.name === "CastError" ? 400 : err.code === "LIMIT_FILE_SIZE" ? 413 : 500);
   if (status >= 500) console.error(err);
-  res.status(status).json({ error: status >= 500 ? "Something went wrong on the server." : err.message });
+  res.status(status).json({ error: status >= 500 && !(err instanceof HttpError) ? "Something went wrong on the server." : err.message });
 });
 
 /* ---------- uploads ---------- */
@@ -41,19 +43,25 @@ app.use("/uploads", express.static(CONFIG.uploadsDir, { maxAge: "30d", immutable
 
 /* ---------- SEO files ---------- */
 app.get("/robots.txt", (req, res) => res.type("text/plain").send(`User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\n\nSitemap: ${CONFIG.siteUrl}/sitemap.xml\n`));
+const xmlEsc = (v = "") => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 app.get("/sitemap.xml", async (req, res, next) => {
   try {
-    const [projects, posts] = await Promise.all([Project.find({ published: true }).lean(), Post.find({ published: true }).lean()]);
-    const u = (loc, lastmod, pr, imgs = []) => `<url><loc>${CONFIG.siteUrl}${loc}</loc>${lastmod ? `<lastmod>${new Date(lastmod).toISOString().slice(0, 10)}</lastmod>` : ""}<priority>${pr}</priority>${imgs.slice(0, 20).map((i) => `<image:image><image:loc>${(i.startsWith("/") ? CONFIG.siteUrl : "") + i.replace(/&/g, "&amp;")}</image:loc></image:image>`).join("")}</url>`;
-    const statics = [["/", "1.0"], ["/about-us/", "0.9"], ["/contact-us/", "0.9"], ["/photography/wedding/", "0.9"], ["/photography/pre-wedding/", "0.9"], ["/photography/commercial/", "0.9"], ["/photography/newborn-kids-maternity/", "0.9"], ["/blog/", "0.8"], ...Object.keys(FILM_CATS).map((k) => [`/${k}/`, "0.8"])];
+    const [projects, posts, films] = await Promise.all([Project.find({ published: true }).lean(), Post.find({ published: true }).lean(), Film.find(LIVE_FILM).sort({ order: 1 }).lean()]);
+    const abs = (i) => (i.startsWith("/") ? CONFIG.siteUrl : "") + i;
+    const vid = (f) => `<video:video><video:thumbnail_loc>https://i.ytimg.com/vi/${f.youtubeId}/hqdefault.jpg</video:thumbnail_loc><video:title>${xmlEsc(`${f.title} — ${f.type || "Film"} | Busy Bee Studio`)}</video:title><video:description>${xmlEsc(`${f.type || "Wedding film"} of ${f.title}, filmed by Busy Bee Studio, Mumbai.`)}</video:description><video:player_loc>https://www.youtube.com/embed/${f.youtubeId}</video:player_loc>${f.publishedAt ? `<video:publication_date>${new Date(f.publishedAt).toISOString()}</video:publication_date>` : ""}</video:video>`;
+    const u = (loc, lastmod, pr, imgs = [], vids = []) => `<url><loc>${CONFIG.siteUrl}${loc}</loc>${lastmod ? `<lastmod>${new Date(lastmod).toISOString().slice(0, 10)}</lastmod>` : ""}<priority>${pr}</priority>${imgs.slice(0, 20).map((i) => `<image:image><image:loc>${xmlEsc(abs(i))}</image:loc></image:image>`).join("")}${vids.map(vid).join("")}</url>`;
+    const newest = (list) => list.reduce((a, x) => (!a || x.updatedAt > a ? x.updatedAt : a), null);
+    const statics = [["/", "1.0"], ["/about-us/", "0.9"], ["/contact-us/", "0.9"], ["/photography/wedding/", "0.9"], ["/photography/pre-wedding/", "0.9"], ["/photography/commercial/", "0.9"], ["/photography/newborn-kids-maternity/", "0.9"], ["/blog/", "0.8"]];
+    const filmPages = Object.keys(FILM_CATS).map((k) => { const fs_ = films.filter((f) => f.category === k); return u(`/${k}/`, newest(fs_), "0.8", [], fs_); });
     const catPath = { wedding: "wedding", "pre-wedding": "pre-wedding", commercial: "commercial", kids: "newborn-kids-maternity" };
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${[
-      ...statics.map(([p, pr]) => u(p, null, pr)),
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">\n${[
+      ...statics.map(([p, pr]) => u(p, p === "/" ? newest([...films, ...posts]) : null, pr)),
+      ...filmPages,
       ...projects.filter((p) => p.category === "pre-wedding" || p.category === "commercial").map((p) => u(`/photography/${catPath[p.category]}/${p.slug}/`, p.updatedAt, "0.7", p.images.map((i) => i.url))),
       ...projects.filter((p) => p.category === "wedding" || p.category === "kids").map((p) => u(`/photography/${catPath[p.category]}/`, p.updatedAt, "0.8", p.images.map((i) => i.url))),
       ...posts.map((p) => u(`/${p.slug}/`, p.updatedAt, "0.6", [p.cover].filter(Boolean)))
     ].join("\n")}\n</urlset>`;
-    res.type("application/xml").send(xml);
+    res.set("Cache-Control", "public, max-age=3600").type("application/xml").send(xml);
   } catch (e) { next(e); }
 });
 
@@ -83,4 +91,5 @@ await ensureAdmin();
 if (!(await Setting.findOne({ key: "site" }))) { console.log("  Empty database — loading the Busy Bee Studio content…"); await runSeed(); }
 app.listen(CONFIG.port, CONFIG.host, () => {
   console.log(`\n  Busy Bee Studio running\n    Website: http://localhost:${CONFIG.port}/\n    Admin:   http://localhost:${CONFIG.port}/admin/\n`);
+  startAutoSync(); // checks every film + imports new YouTube uploads (YOUTUBE_SYNC_HOURS, default 6)
 });

@@ -46,7 +46,13 @@ export const Film = model("Film", new Schema({
   featured: { type: Boolean, default: false },   // shown on the home page
   pinned: { type: Boolean, default: false },     // shown at the top of its films page
   order: { type: Number, default: 0 },
-  published: { type: Boolean, default: true }
+  published: { type: Boolean, default: true },
+  // filled in by the YouTube checker / channel sync (server/lib/youtube.mjs)
+  status: { type: String, enum: ["unknown", "ok", "no-embed", "unavailable"], default: "unknown", index: true },
+  checkedAt: Date,
+  publishedAt: Date,                              // upload date on YouTube
+  ytTitle: { type: String, default: "" },         // original YouTube title
+  source: { type: String, default: "manual" }     // manual | seed | youtube
 }, opts));
 
 /* Reviews — written testimonials and/or video reviews */

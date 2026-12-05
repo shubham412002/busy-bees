@@ -2,6 +2,7 @@ import express from "express";
 import { Setting, Page, Project, Film, Review, Post, Enquiry } from "../models.mjs";
 import { asyncH, bodyToHtml, rateLimit, clean } from "../lib/util.mjs";
 import { notifyEnquiry } from "../lib/mail.mjs";
+import { LIVE_FILM } from "../lib/youtube.mjs";
 
 export const NAV = [
   { label: "Home", href: "/" },
@@ -46,11 +47,16 @@ publicRouter.get("/home", asyncH(async (req, res) => {
   res.json(await cached("home", 30_000, async () => {
     const [page, films, counts, reviews, posts] = await Promise.all([
       getPage("home"),
-      Film.find({ published: true, featured: true }).sort({ order: 1 }).limit(6).lean(),
-      Film.aggregate([{ $match: { published: true } }, { $group: { _id: "$category", n: { $sum: 1 } } }]),
+      Film.find({ ...LIVE_FILM, featured: true }).sort({ order: 1 }).limit(6).lean(),
+      Film.aggregate([{ $match: LIVE_FILM }, { $group: { _id: "$category", n: { $sum: 1 } } }]),
       Review.find({ published: true, featured: true }).sort({ order: 1 }).lean(),
       Post.find({ published: true }).sort({ date: -1, createdAt: -1 }).limit(6).lean()
     ]);
+    // top up the home film strip with the newest uploads, so new channel videos appear without admin work
+    if (films.length < 6) {
+      const more = await Film.find({ ...LIVE_FILM, featured: { $ne: true } }).sort({ publishedAt: -1, createdAt: -1 }).limit(6 - films.length).lean();
+      films.push(...more);
+    }
     const projects = await Project.find({ published: true }).select("category slug cover images").lean();
     const postCards = posts.map((p) => postCard(p, projects));
     return { page, films, filmCats: Object.entries(FILM_CATS).map(([k, t]) => ({ key: k, title: t, count: counts.find((c) => c._id === k)?.n || 0 })), reviews, posts: postCards };
@@ -92,8 +98,8 @@ publicRouter.get("/films/:category", asyncH(async (req, res) => {
   const cat = String(req.params.category);
   if (!FILM_CATS[cat]) return res.status(404).json({ error: "Not found" });
   res.json(await cached(`films:${cat}`, 30_000, async () => {
-    const [page, films, counts] = await Promise.all([getPage(cat), Film.find({ category: cat, published: true }).sort({ order: 1 }).lean(),
-      Film.aggregate([{ $match: { published: true } }, { $group: { _id: "$category", n: { $sum: 1 } } }])]);
+    const [page, films, counts] = await Promise.all([getPage(cat), Film.find({ ...LIVE_FILM, category: cat }).sort({ order: 1 }).lean(),
+      Film.aggregate([{ $match: LIVE_FILM }, { $group: { _id: "$category", n: { $sum: 1 } } }])]);
     return { page, key: cat, title: FILM_CATS[cat], pinned: films.filter((f) => f.pinned), more: films.filter((f) => !f.pinned),
       others: Object.entries(FILM_CATS).filter(([k]) => k !== cat).map(([k, t]) => ({ key: k, title: t, count: counts.find((c) => c._id === k)?.n || 0 })) };
   })());
