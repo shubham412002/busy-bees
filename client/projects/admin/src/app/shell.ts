@@ -1,7 +1,7 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { AdminApi, Auth, Toast, fmt } from './core';
+import { AdminApi, Auth, Toast, fmt, thumb } from './core';
 import { PickerModal } from './shared';
 
 /* ======================================================================
@@ -44,7 +44,10 @@ export class Login {
   selector: 'adm-shell', imports: [RouterOutlet, RouterLink, RouterLinkActive, PickerModal],
   template: `<div class="shell" [class.nav-open]="navOpen()">
     <aside class="side">
-      <a routerLink="/" class="brand">Busy Bee <small>Studio · Admin</small></a>
+      <a routerLink="/" class="brand">
+        @if (logo(); as l) { <img class="brand__logo" [src]="t(l)" alt="" width="36" height="36"><span>{{ settings()?.name || 'Busy Bee Studio' }}</span> }
+        @else { <span>Busy Bee <small>Studio · Admin</small></span> }
+      </a>
       <nav>
         @for (n of nav; track n.path) {
           <a [routerLink]="n.path" routerLinkActive="is-active" [routerLinkActiveOptions]="{ exact: n.path === '/' }" (click)="navOpen.set(false)"><span class="side__ic">{{ n.ic }}</span>{{ n.label }}</a>
@@ -58,7 +61,7 @@ export class Login {
       </div>
     </aside>
     <div class="main">
-      <header class="topbar"><button class="icon-btn topbar__menu" (click)="navOpen.set(!navOpen())" aria-label="Menu">☰</button><span class="topbar__title">Busy Bee Studio</span></header>
+      <header class="topbar"><button class="icon-btn topbar__menu" (click)="navOpen.set(!navOpen())" aria-label="Menu">☰</button>@if (logo(); as l) { <img class="brand__logo" [src]="t(l)" [alt]="settings()?.name || 'Busy Bee Studio'"> } @else { <span class="topbar__title">{{ settings()?.name || 'Busy Bee Studio' }}</span> }</header>
       <div class="content"><router-outlet /></div>
     </div>
     <adm-picker />
@@ -68,13 +71,23 @@ export class Login {
 export class Shell {
   readonly auth = inject(Auth);
   readonly toast = inject(Toast);
+  private api = inject(AdminApi);
   readonly navOpen = signal(false);
+  readonly settings = signal<any>(null);
+  readonly logo = computed(() => this.settings()?.logoUrl || '');
+  readonly t = thumb;
   readonly nav = [
     { path: '/', label: 'Dashboard', ic: '◧' }, { path: '/enquiries', label: 'Enquiries', ic: '✉' },
     { path: '/pages', label: 'Pages & sections', ic: '▤' }, { path: '/galleries', label: 'Galleries', ic: '▦' },
     { path: '/films', label: 'Films', ic: '▶' }, { path: '/reviews', label: 'Reviews & videos', ic: '★' },
     { path: '/blog', label: 'Blog', ic: '✎' }, { path: '/media', label: 'Media library', ic: '⬚' }, { path: '/settings', label: 'Settings', ic: '⚙' }
   ];
+  constructor() {
+    this.api.raw('GET', 'settings').then((d: any) => this.settings.set(d)).catch(() => {});
+    const onSaved = (e: Event) => this.settings.set((e as CustomEvent).detail);
+    window.addEventListener('bb-settings', onSaved);
+    inject(DestroyRef).onDestroy(() => window.removeEventListener('bb-settings', onSaved));
+  }
 }
 
 /* ======================================================================

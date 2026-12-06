@@ -56,7 +56,9 @@ select.input { padding-right: 28px; }
 .login { min-height: 100vh; display: grid; place-items: center; padding: 20px; background: var(--ink); }
 .login__card { width: min(400px, 100%); background: #fff; border-radius: 16px; padding: 36px; display: grid; gap: 10px; }
 .login__card h1 { margin-bottom: 8px; }
-.brand { font-family: "Cormorant Garamond", Georgia, serif; font-size: 26px; margin: 0; text-decoration: none; display: block; line-height: 1; }
+.brand { font-family: "Cormorant Garamond", Georgia, serif; font-size: 26px; margin: 0; text-decoration: none; display: flex; align-items: center; gap: 10px; line-height: 1; }
+.brand__logo { height: 40px; width: auto; max-width: 150px; object-fit: contain; object-position: left center; border-radius: 6px; flex-shrink: 0; }
+.topbar .brand__logo { height: 32px; max-width: 120px; }
 .brand small { display: block; font-family: Manrope, sans-serif; font-size: 10px; letter-spacing: .3em; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
 
 /* shell */
@@ -94,6 +96,7 @@ select.input { padding-right: 28px; }
 .stat--hot { background: var(--ink); color: #fff; border-color: var(--ink); }
 .stat--hot span { color: #cfc9bd; }
 .quick .row { margin-top: 4px; }
+.card:has(.table) { overflow-x: auto; }
 .table { width: 100%; border-collapse: collapse; }
 .table th, .table td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .table th { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); background: #faf8f4; position: sticky; top: 0; }
@@ -132,6 +135,7 @@ select.input { padding-right: 28px; }
 .film-row > select.input { flex: 0 0 170px; }
 .film-row.is-bad { background: #fffafa; border-color: #f0c9c6; }
 .film-row.is-bad img { filter: grayscale(1); opacity: .6; }
+.film-row__why { flex: 1 1 100%; order: 10; font-size: 12px; color: #a3392f; padding: 0 4px; overflow-wrap: anywhere; }
 .film-row__thumb { position: relative; flex: 0 0 auto; }
 .film-row img { width: 96px; height: 54px; object-fit: cover; border-radius: 6px; background: #000; display: block; }
 .film-row__new { position: absolute; left: 4px; top: 4px; background: var(--accent); color: #fff; font-size: 9px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding: 1px 5px; border-radius: 4px; }

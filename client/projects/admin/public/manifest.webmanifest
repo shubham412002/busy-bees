@@ -1,0 +1,21 @@
+{
+  "id": "/admin/",
+  "name": "Busy Bee Studio Admin",
+  "short_name": "BB Admin",
+  "description": "Manage enquiries, galleries, films and settings for Busy Bee Studio.",
+  "start_url": "/admin/",
+  "scope": "/admin/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5f2ec",
+  "theme_color": "#111111",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Enquiries", "url": "/admin/enquiries", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "Add a lead", "url": "/admin/enquiries?add=1", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
+  ]
+}

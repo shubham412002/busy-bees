@@ -242,7 +242,8 @@ export class GalleryEdit {
         <input class="input input--sm" [(ngModel)]="f.type" (change)="save(f)" aria-label="Type">
         @if (status() === 'hidden') {
           <select class="input input--sm" [(ngModel)]="f.category" (change)="save(f)">@for (c of cats(); track c[0]) { <option [value]="c[0]">{{ c[1] }}</option> }</select>
-          <span class="pill pill--err">{{ f.status === 'no-embed' ? 'Embedding off' : 'Unavailable' }}</span>
+          <span class="pill pill--err" [title]="f.statusReason || ''">{{ f.status === 'no-embed' ? 'Embedding off' : 'Unavailable' }}</span>
+          @if (f.statusReason) { <small class="film-row__why">{{ f.statusReason }}@if (f.checkedAt) { · checked {{ f.checkedAt | date: 'd MMM, h:mm a' }} }</small> }
         } @else {
           <select class="input input--sm film-row__cat" [(ngModel)]="f.category" (change)="save(f, true)" title="Move to another films page">@for (c of cats(); track c[0]) { <option [value]="c[0]">{{ c[1] }}</option> }</select>
           <label class="chip" title="Pin to the top of the page"><input type="checkbox" [(ngModel)]="f.pinned" (change)="save(f)"><span>Top</span></label>
@@ -290,7 +291,8 @@ export class FilmsAdmin {
     this.busy.set('check');
     try {
       const r: any = await this.api.raw('POST', 'films/youtube/check');
-      this.toast.ok(`Checked ${r.checked} videos — ${r.ok} play, ${r.hidden} hidden` + (r.unknown ? `, ${r.unknown} couldn't be reached` : ''));
+      if (r.warning) this.toast.err(r.warning);
+      else this.toast.ok(`Checked ${r.checked} videos — ${r.ok} play, ${r.hidden} hidden` + (r.unknown ? `, ${r.unknown} couldn't be reached` : ''));
     } catch (e) { this.toast.err(e); }
     this.busy.set(''); this.load();
   }
@@ -511,7 +513,12 @@ export class Settings {
   readonly data = signal<any>(null);
   readonly dirty = signal(false);
   constructor() { this.api.schema().then((s) => this.defs.set(s.settings)); this.api.raw('GET', 'settings').then((d) => this.data.set(d || {})); }
-  async save() { try { await this.api.raw('PUT', 'settings', this.data()); this.dirty.set(false); this.toast.ok('Settings saved'); } catch (e) { this.toast.err(e); } }
+  async save() {
+    try {
+      const saved = await this.api.raw('PUT', 'settings', this.data()); this.dirty.set(false); this.toast.ok('Settings saved');
+      window.dispatchEvent(new CustomEvent('bb-settings', { detail: saved })); // header logo updates at once
+    } catch (e) { this.toast.err(e); }
+  }
 }
 
 /* ======================================================================

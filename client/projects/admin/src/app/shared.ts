@@ -1,6 +1,6 @@
 import { Component, Injectable, computed, effect, inject, input, model, output, signal, forwardRef, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AdminApi, Toast, getPath, move, setPath, thumb } from './core';
+import { AdminApi, Toast, getPath, move, setPath, thumb, ytId } from './core';
 
 /* ======================================================================
    Media picker (modal) — choose from library, upload, or paste a URL
@@ -22,7 +22,7 @@ export class Picker {
       <header class="modal__head"><h3>{{ st.multiple ? 'Choose ' + st.type + 's' : 'Choose an ' + st.type }}</h3><button class="icon-btn" (click)="p.done(null)" aria-label="Close">✕</button></header>
       <div class="picker__bar">
         <input class="input" placeholder="Search library…" [(ngModel)]="q" (ngModelChange)="load()">
-        <label class="btn btn--primary">Upload<input type="file" hidden [attr.accept]="st.type === 'video' ? 'video/mp4,video/webm,video/quicktime' : 'image/*'" multiple (change)="upload($any($event.target).files)"></label>
+        <label class="btn btn--primary">Upload<input type="file" hidden [attr.accept]="st.type === 'video' ? 'video/mp4,video/webm,video/quicktime' : 'image/*'" multiple (change)="upload($any($event.target).files); $any($event.target).value = ''"></label>
       </div>
       @if (progress() > 0 && progress() < 100) { <div class="progress"><span [style.width.%]="progress()"></span></div> }
       <div class="picker__grid">
@@ -31,12 +31,16 @@ export class Picker {
             @if (m.type === 'image') { <img [src]="t(m.url)" (error)="$any($event.target).src = m.url" [alt]="m.alt || ''" loading="lazy"> } @else { <video [src]="m.url" muted preload="metadata"></video> }
             <span>{{ m.filename }}</span>
           </button>
-        } @empty { <p class="muted">No files yet — upload some, or paste a URL below.</p> }
+        } @empty { <p class="muted">{{ loading() ? 'Loading library…' : q ? 'Nothing matches “' + q + '”.' : 'No files yet — upload from your computer, or paste a link below.' }}</p> }
+        @if (more()) { <p class="muted picker__more">Showing the newest {{ items().length }} — search to find older files.</p> }
       </div>
       <footer class="modal__foot">
-        <input class="input" placeholder="…or paste an image / video URL" [(ngModel)]="url">
+        <div class="picker__url">
+          <input class="input" [placeholder]="st.type === 'video' ? '…or paste a YouTube link or an .mp4 link' : '…or paste an image link (https://…jpg / png / webp)'" [(ngModel)]="url" (ngModelChange)="urlErr.set('')">
+          @if (urlErr()) { <p class="mfield__err">{{ urlErr() }}</p> }
+        </div>
         <button class="btn" (click)="p.done(null)">Cancel</button>
-        <button class="btn btn--primary" [disabled]="!sel().length && !url" (click)="confirm()">Use {{ sel().length > 1 ? sel().length + ' files' : 'selected' }}</button>
+        <button class="btn btn--primary" [disabled]="(!sel().length && !url) || busy()" (click)="confirm()">{{ busy() ? 'Saving link…' : 'Use ' + (sel().length > 1 ? sel().length + ' files' : 'selected') }}</button>
       </footer>
     </div>
   </div>
@@ -55,10 +59,19 @@ export class PickerModal {
     // (re)load whenever the picker opens
     effect(() => { if (this.p.state()) untracked(() => { this.sel.set([]); this.url = ''; this.progress.set(0); this.load(); }); });
   }
-  async load() { try { this.items.set(await this.api.list('media', { type: this.p.state()?.type || 'image', q: this.q })); } catch (e) { this.toast.err(e); } }
+  readonly loading = signal(false);
+  readonly busy = signal(false);
+  readonly more = signal(false);
+  readonly urlErr = signal('');
+  async load() {
+    this.loading.set(true);
+    try { const all = await this.api.list('media', { type: this.p.state()?.type || 'image', q: this.q }); this.more.set(all.length > 240); this.items.set(all.slice(0, 240)); }
+    catch (e) { this.toast.err(e); } finally { this.loading.set(false); }
+  }
   toggle(u: string) { const st = this.p.state()!; this.sel.set(st.multiple ? (this.sel().includes(u) ? this.sel().filter((x) => x !== u) : [...this.sel(), u]) : [u]); }
   async upload(fl: FileList) {
     const files = Array.from(fl || []); if (!files.length) return;
+    this.progress.set(1);
     try {
       const r = await this.api.upload(files, (x) => this.progress.set(x));
       this.progress.set(100);
@@ -69,7 +82,41 @@ export class PickerModal {
       this.toast.ok(`Uploaded ${r.items.length} file${r.items.length === 1 ? '' : 's'}`);
     } catch (e) { this.toast.err(e); }
   }
-  confirm() { const v = [...this.sel()]; if (this.url.trim()) v.push(this.url.trim()); this.p.done(v); }
+  async confirm() {
+    const v = [...this.sel()];
+    const link = this.url.trim();
+    if (link) {
+      const type = this.p.state()?.type || 'image';
+      const checked = checkMediaUrl(link, type);
+      if (checked.error) return this.urlErr.set(checked.error);
+      if (type === 'image' && /^https?:/i.test(link)) {
+        // copy the picture into our own library (WebP) so it never disappears if the other site changes
+        this.busy.set(true);
+        try { const m: any = await this.api.raw('POST', 'media/import', { url: link }); v.push(m.url); }
+        catch (e: any) { this.busy.set(false); return this.urlErr.set(e?.error?.error || 'Could not download an image from that link.'); }
+        this.busy.set(false);
+      } else v.push(checked.url!);
+    }
+    this.p.done(v);
+  }
+}
+
+/** Checks a pasted link before it is saved. Images: http(s) or a /uploads path. Videos: YouTube, or an mp4/webm/mov file. */
+export function checkMediaUrl(u: string, type: 'image' | 'video'): { url?: string; error?: string } {
+  u = String(u || '').trim();
+  if (!u) return { url: '' };
+  if (u.startsWith('/uploads/')) return { url: u };
+  let parsed: URL;
+  try { parsed = new URL(u); } catch { return { error: 'That isn\'t a full link. It should start with https://' }; }
+  if (!/^https?:$/.test(parsed.protocol)) return { error: 'Only http:// or https:// links can be used.' };
+  if (type === 'video') {
+    if (/(^|\.)(youtube\.com|youtu\.be)$/i.test(parsed.hostname)) return ytId(u) ? { url: u } : { error: 'That YouTube link has no video in it — open the video and copy the link from the address bar or Share.' };
+    if (/\.(mp4|webm|mov)(\?|$)/i.test(parsed.pathname)) return { url: u };
+    return { error: 'Paste a YouTube link or a direct link to an .mp4 / .webm video file.' };
+  }
+  if (/(^|\.)(youtube\.com|youtu\.be)$/i.test(parsed.hostname)) return { error: 'That is a YouTube link — paste it in the YouTube field instead.' };
+  if (/(^|\.)(drive\.google\.com|photos\.app\.goo\.gl|instagram\.com)$/i.test(parsed.hostname)) return { error: 'Google Drive / Photos / Instagram pages are not image files. Download the photo and upload it instead.' };
+  return { url: u };
 }
 
 /* ======================================================================
@@ -84,8 +131,13 @@ export class PickerModal {
       } @else { <span class="muted">No {{ type() }}</span> }
     </div>
     <div class="mfield__side">
-      <input class="input input--sm" [ngModel]="value()" (ngModelChange)="value.set($event)" placeholder="URL">
-      <div class="row"><button type="button" class="btn btn--sm" (click)="choose()">Choose…</button>@if (value()) { <button type="button" class="btn btn--sm btn--ghost" (click)="value.set('')">Remove</button> }</div>
+      <input class="input input--sm" [ngModel]="value()" (ngModelChange)="value.set($event); err.set('')" (blur)="validate()" [placeholder]="type() === 'video' ? 'Video link (.mp4) or choose' : 'Image link (https://…) or choose'">
+      @if (err()) { <p class="mfield__err">{{ err() }}</p> }
+      <div class="row">
+        <label class="btn btn--sm btn--primary">{{ uploading() ? 'Uploading…' : 'Upload from computer' }}<input type="file" hidden [attr.accept]="type() === 'video' ? 'video/mp4,video/webm,video/quicktime' : 'image/*'" (change)="upload($any($event.target))"></label>
+        <button type="button" class="btn btn--sm" (click)="choose()">Library / link…</button>
+        @if (value()) { <button type="button" class="btn btn--sm btn--ghost" (click)="value.set('')">Remove</button> }
+      </div>
     </div>
   </div>`
 })
@@ -94,7 +146,34 @@ export class MediaField {
   readonly type = input<'image' | 'video'>('image');
   private picker = inject(Picker);
   readonly t = thumb;
-  async choose() { const r = await this.picker.pick(this.type(), false); if (r?.length) this.value.set(r[0]); }
+  private api = inject(AdminApi);
+  private toast = inject(Toast);
+  readonly err = signal('');
+  readonly uploading = signal(false);
+  async choose() { const r = await this.picker.pick(this.type(), false); if (r?.length) { this.value.set(r[0]); this.err.set(''); } }
+  /** A pasted image link is really checked: the server downloads it (must be a public image) into the
+   *  library, and the field switches to the local copy so it never breaks if the other site changes. */
+  async validate() {
+    const v = (this.value() || '').trim();
+    const r = checkMediaUrl(v, this.type()); this.err.set(r.error || '');
+    if (r.error || this.type() !== 'image' || !/^https?:\/\//i.test(v) || this.uploading()) return;
+    this.uploading.set(true);
+    try { const m: any = await this.api.raw('POST', 'media/import', { url: v }); if (this.value().trim() === v) { this.value.set(m.url); this.toast.ok('Image checked and copied to your library'); } }
+    catch (e: any) { this.err.set(e?.error?.error || 'Could not download an image from that link.'); }
+    finally { this.uploading.set(false); }
+  }
+  async upload(input: HTMLInputElement) {
+    const f = input.files?.[0]; input.value = ''; if (!f) return;
+    const isVideo = this.type() === 'video';
+    if (isVideo ? !/^video\/(mp4|webm|quicktime)$/.test(f.type) : !f.type.startsWith('image/')) return this.toast.show(isVideo ? 'Choose an MP4, WebM or MOV video.' : 'Choose a photo (JPG, PNG, WebP, HEIC…).', 'err');
+    this.uploading.set(true);
+    try {
+      const r = await this.api.upload([f]);
+      if (r.items?.[0]) { this.value.set(r.items[0].url); this.err.set(''); this.toast.ok('Uploaded'); }
+      r.errors?.forEach((e: any) => this.toast.show(`${e.file}: ${e.error}`, 'err'));
+    } catch (e) { this.toast.err(e); }
+    this.uploading.set(false);
+  }
 }
 
 /* ======================================================================
