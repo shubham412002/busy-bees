@@ -41,7 +41,16 @@ export class Header {
     this.router.events.pipe(filter((e) => e instanceof NavigationEnd)).subscribe((e: any) => {
       this.url.set(e.urlAfterRedirects.split(/[?#]/)[0]); this.closeMenu(); this.openDd.set(null); this.hidden.set(false);
     });
-    afterNextRender(() => { this.onScroll(); new ResizeObserver(() => this.setVar()).observe(this.navEl()); });
+    afterNextRender(() => {
+      this.onScroll(); new ResizeObserver(() => this.setVar()).observe(this.navEl());
+      // Dark (compact) header whenever the page isn't at the very top. Driven by a sentinel, not scroll events:
+      // smooth-scroll / restored positions / programmatic jumps could skip the scroll handler and leave a
+      // transparent header with white links over light content.
+      const s = this.doc.createElement('div'); s.setAttribute('aria-hidden', 'true');
+      s.style.cssText = 'position:absolute;top:0;left:0;width:1px;height:40px;pointer-events:none;visibility:hidden';
+      this.doc.body.prepend(s);
+      new IntersectionObserver(([e]) => { this.compact.set(!e.isIntersecting); if (e.isIntersecting) this.hidden.set(false); }).observe(s);
+    });
     effect(() => { this.locked(); this.hidden(); this.compact(); queueMicrotask(() => this.setVar()); });
   }
   private navEl() { return this.el.nativeElement.querySelector('[data-nav]') as HTMLElement; }
@@ -56,7 +65,7 @@ export class Header {
     requestAnimationFrame(() => {
       this.ticking = false;
       const y = window.scrollY, d = y - this.last;
-      this.compact.set(y > 40);
+      if (y > 40) this.compact.set(true); // the top sentinel (above) handles going back to transparent
       if (this.menuOpen()) this.hidden.set(false);
       else if (Math.abs(d) > 6) { if (d > 0 && y > 600) this.hidden.set(true); else if (d < 0) this.hidden.set(false); this.last = y; }
       if (y < 40) this.hidden.set(false);

@@ -38,7 +38,7 @@ const plain = (s = '') => String(s || '').replace(/\*/g, '').replace(/\s*\n\s*/g
 @Component({
   selector: 'bb-about', imports: [RouterLink, DIRECTIVES, UI], changeDetection: ChangeDetectionStrategy.OnPush,
   template: `@let p = data()?.page || {}; @let h = p.hero || {}; @let s = p.sections || {};
-  <bb-page-hero [eyebrow]="h.eyebrow" [title]="h.title" [sub]="h.sub" [image]="h.image" [crumbs]="crumbs" />
+  <bb-page-hero [eyebrow]="h.eyebrow" [title]="h.title" [sub]="h.sub" [image]="h.image" [mobileImage]="h.mobileImage" [video]="h.video" [crumbs]="crumbs" />
   <section class="prose-split"><div class="prose-split__grid">
     <div><p class="eyebrow">{{ s.story?.eyebrow }}</p><h2 class="display" bbReveal><bb-lines [text]="s.story?.title" /></h2></div>
     <div class="prose" data-reveal bbReveal><p class="lead-p">{{ s.story?.lead }}</p>@for (x of paras(s.story?.text); track $index) { <p>{{ x }}</p> }</div>
@@ -84,7 +84,7 @@ export class About {
 @Component({
   selector: 'bb-category', imports: [RouterLink, DIRECTIVES, UI], changeDetection: ChangeDetectionStrategy.OnPush,
   template: `@let p = data()?.page || {}; @let h = p.hero || {}; @let s = p.sections || {};
-  <bb-page-hero [eyebrow]="h.eyebrow" [title]="h.title" [sub]="h.sub" [image]="h.image" [crumbs]="crumbs()" />
+  <bb-page-hero [eyebrow]="h.eyebrow" [title]="h.title" [sub]="h.sub" [image]="h.image" [mobileImage]="h.mobileImage" [video]="h.video" [crumbs]="crumbs()" />
   @if (s.intro?.text) { <section class="intro-strip"><p data-reveal bbReveal>{{ s.intro.text }}</p></section> }
   @if (mode() === 'gallery') {
     <section class="gallery-wrap"><bb-gallery [images]="images()" [alt]="data()?.title + ' photography by Busy Bee Studio'" /></section>
@@ -167,7 +167,7 @@ export class ProjectPage {
 @Component({
   selector: 'bb-films', imports: [RouterLink, DIRECTIVES, UI], changeDetection: ChangeDetectionStrategy.OnPush,
   template: `@let p = data()?.page || {}; @let h = p.hero || {}; @let s = p.sections || {};
-  <bb-page-hero [eyebrow]="h.eyebrow" [title]="h.title" [sub]="h.sub" [image]="h.image" [crumbs]="crumbs()" />
+  <bb-page-hero [eyebrow]="h.eyebrow" [title]="h.title" [sub]="h.sub" [image]="h.image" [mobileImage]="h.mobileImage" [video]="h.video" [crumbs]="crumbs()" />
   <section class="films films--page">
     <div class="films__grid films__grid--feature">@for (f of data()?.pinned || []; track f._id) { <bb-film [film]="f" /> }</div>
     @if ((data()?.more || []).length) {
@@ -177,7 +177,7 @@ export class ProjectPage {
     }
   </section>
   <section class="films__switch">@for (o of data()?.others || []; track o.key) { <a [routerLink]="'/' + o.key + '/'" class="films__cat"><span>{{ o.title }}</span><small>{{ o.count }} films →</small></a> }</section>
-  <bb-cta-band [text]="s.cta?.text || 'Want a film like this?'" [label]="s.cta?.label || 'Check availability'" [service]="s.cta?.service || 'Wedding Films'" />`
+  <bb-cta-band [text]="s.cta?.text || 'Want a film like this?'" [sub]="s.cta?.sub" [label]="s.cta?.label || 'Check availability'" [service]="s.cta?.service || 'Wedding Films'" />`
 })
 export class Films {
   readonly data = input<any>();
@@ -199,7 +199,7 @@ export class Films {
 @Component({
   selector: 'bb-blog', imports: [RouterLink, DIRECTIVES, UI], changeDetection: ChangeDetectionStrategy.OnPush,
   template: `@let p = data()?.page || {}; @let h = p.hero || {}; @let s = p.sections || {};
-  <bb-page-hero [eyebrow]="h.eyebrow" [title]="h.title" [sub]="h.sub" [image]="h.image" [crumbs]="crumbs" />
+  <bb-page-hero [eyebrow]="h.eyebrow" [title]="h.title" [sub]="h.sub" [image]="h.image" [mobileImage]="h.mobileImage" [video]="h.video" [crumbs]="crumbs" />
   <section class="blog-list">
     <div class="blog-filter" role="group" aria-label="Filter posts">@for (c of cats(); track c) { <button type="button" class="filter__btn" [class.is-active]="cat() === c" [attr.aria-pressed]="cat() === c" (click)="cat.set(c)">{{ c }}</button> }</div>
     <div class="journal__grid journal__grid--list">
@@ -211,7 +211,7 @@ export class Films {
       }
     </div>
   </section>
-  <bb-cta-band [text]="s.cta?.text || 'Your story could be next.'" [label]="s.cta?.label || 'Start the conversation'" [service]="s.cta?.service" />`
+  <bb-cta-band [text]="s.cta?.text || 'Your story could be next.'" [sub]="s.cta?.sub" [label]="s.cta?.label || 'Start the conversation'" [service]="s.cta?.service" />`
 })
 export class Blog {
   readonly data = input<any>();
@@ -271,7 +271,7 @@ export class PostPage {
 @Component({
   selector: 'bb-contact', imports: [DIRECTIVES, UI, EnquiryForm], changeDetection: ChangeDetectionStrategy.OnPush,
   template: `@let p = data() || {}; @let h = p.hero || {}; @let s = p.sections || {};
-  <bb-page-hero [eyebrow]="h.eyebrow" [title]="h.title" [sub]="h.sub" [image]="h.image" [crumbs]="crumbs" />
+  <bb-page-hero [eyebrow]="h.eyebrow" [title]="h.title" [sub]="h.sub" [image]="h.image" [mobileImage]="h.mobileImage" [video]="h.video" [crumbs]="crumbs" />
   <section class="contact"><div class="contact__grid">
     <aside class="contact__info">
       <div class="cinfo" data-anim="up" bbReveal><span class="cinfo__ic"><bb-icon name="phone" /></span><div><p class="cinfo__h">Call / WhatsApp</p><a [href]="'tel:' + site.settings().phoneHref" data-track="phone_click">{{ site.settings().phone }}</a><a bbWa="photography" data-track-label="contact_info">Chat on WhatsApp →</a></div></div>

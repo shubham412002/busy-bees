@@ -56,7 +56,14 @@ export class Crumbs { readonly items = input<{ label: string; href: string }[]>(
   selector: 'bb-page-hero', imports: [DIRECTIVES, Crumbs, One], changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<section class="phero" [class.phero--img]="!!image()" id="top" bbHeroFx>
     @if (image()) {
-      <div class="phero__media" data-hero-media><img [bbImg]="image()" [eager]="true" sizes="100vw" [attr.alt]="alt()"></div>
+      <div class="phero__media" data-hero-media>
+        <!-- Admin › Pages › Hero: optional portrait photo for phones and a muted background video (desktop) -->
+        <picture>
+          @if (mobileImage()) { <source media="(max-width: 767.98px)" [attr.srcset]="mobileImage()"> }
+          <img [bbImg]="image()" [eager]="true" sizes="100vw" [attr.alt]="alt()">
+        </picture>
+        @if (video()) { <video class="phero__video" [src]="video()" [attr.poster]="image()" autoplay muted loop playsinline preload="metadata" aria-hidden="true"></video> }
+      </div>
       <div class="hero__vignette" aria-hidden="true"></div><div class="hero__grain" aria-hidden="true"></div>
     }
     <div class="phero__content">
@@ -70,6 +77,7 @@ export class Crumbs { readonly items = input<{ label: string; href: string }[]>(
 export class PageHero {
   readonly eyebrow = input(''); readonly title = input(''); readonly sub = input('');
   readonly image = input(''); readonly alt = input(''); readonly crumbs = input<{ label: string; href: string }[]>([]);
+  readonly mobileImage = input<string | undefined>(''); readonly video = input<string | undefined>('');
 }
 
 /* ---------------- CTA band ---------------- */

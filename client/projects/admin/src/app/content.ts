@@ -42,7 +42,10 @@ const STATUSES = ['new', 'contacted', 'quoted', 'booked', 'closed', 'spam'];
         <select class="input" [(ngModel)]="e.status">@for (s of statuses; track s) { <option [value]="s">{{ s }}</option> }</select>
         <label class="fld__label">Private notes</label>
         <textarea class="input" rows="4" [(ngModel)]="e.notes" placeholder="Call notes, quote sent, follow-up date…"></textarea>
-        <div class="row"><button class="btn btn--primary" (click)="save(e)">Save</button><span class="grow"></span><button class="btn btn--danger" (click)="del(e)">Delete</button></div>
+        <div class="row"><button class="btn btn--primary" (click)="save(e)">Save</button>
+          <!-- Settings › Bookings › "Message when asking a happy client for a Google review" -->
+          <a class="btn btn--sm" [href]="reviewWa(e)" target="_blank" rel="noopener" title="Opens WhatsApp with your review request message">★ Ask for a review</a>
+          <span class="grow"></span><button class="btn btn--danger" (click)="del(e)">Delete</button></div>
       </section>
     }
   </div>`
@@ -54,9 +57,17 @@ export class Enquiries {
   readonly cur = signal<any>(null);
   readonly statuses = STATUSES; readonly fmt = fmt; readonly clone = clone;
   q = ''; status = '';
-  constructor() { this.load(); }
+  private settings: any = {};
+  constructor() { this.load(); this.api.raw('GET', 'settings').then((s: any) => (this.settings = s || {})).catch(() => {}); }
   async load() { try { this.rows.set(await this.api.list('enquiries', { q: this.q, status: this.status })); } catch (e) { this.toast.err(e); } }
-  wa(e: any) { return `https://wa.me/${String(e.phone).replace(/\D/g, '').replace(/^(?=\d{10}$)/, '91')}?text=${encodeURIComponent(`Hi ${e.name}, thank you for contacting Busy Bee Studio about your ${e.eventType || 'event'}!`)}`; }
+  private waTo(e: any, text: string) { return `https://wa.me/${String(e.phone).replace(/\D/g, '').replace(/^(?=\d{10}$)/, '91')}?text=${encodeURIComponent(text)}`; }
+  wa(e: any) { return this.waTo(e, `Hi ${e.name}, thank you for contacting Busy Bee Studio about your ${e.eventType || 'event'}!`); }
+  /** review request from Settings ({name} = first name, {link} = Google review link from Settings › Ratings) */
+  reviewWa(e: any) {
+    const link = this.settings?.ratings?.google?.url || '';
+    const tpl = this.settings?.reviewMessage || 'Hi {name}, it was a joy capturing your day! If you loved working with Busy Bee Studio, a quick Google review would mean the world to us: {link}';
+    return this.waTo(e, tpl.replace(/\{name\}/g, String(e.name || '').trim().split(/\s+/)[0] || 'there').replace(/\{link\}/g, link).trim());
+  }
   async save(e: any) { try { await this.api.update('enquiries', e._id, { status: e.status, notes: e.notes }); this.toast.ok('Saved'); this.load(); } catch (x) { this.toast.err(x); } }
   async del(e: any) { if (!confirm('Delete this enquiry permanently?')) return; await this.api.remove('enquiries', e._id); this.cur.set(null); this.load(); this.toast.ok('Deleted'); }
 }

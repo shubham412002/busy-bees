@@ -16,7 +16,8 @@ function sharedObserver(rootMargin: string, threshold = 0) {
     unobserve(el: Element) { cbs.delete(el); io?.unobserve(el); }
   };
 }
-const revealIO = sharedObserver('0px 0px -10% 0px', 0.08);
+// fires just before an element scrolls into view, so its one-time entrance starts off-screen (no visible→hidden flash)
+const revealIO = sharedObserver('0px 0px 12% 0px', 0);
 
 const PH = (w: number, h: number) => `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${w} ${h}'%3E%3C/svg%3E`;
 
