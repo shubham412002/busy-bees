@@ -16,7 +16,6 @@ function sharedObserver(rootMargin: string, threshold = 0) {
     unobserve(el: Element) { cbs.delete(el); io?.unobserve(el); }
   };
 }
-const loadIO = sharedObserver('300px 0px 300px 0px');
 const revealIO = sharedObserver('0px 0px -10% 0px', 0.08);
 
 const PH = (w: number, h: number) => `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${w} ${h}'%3E%3C/svg%3E`;
@@ -32,7 +31,7 @@ const PH = (w: number, h: number) => `data:image/svg+xml,%3Csvg xmlns='http://ww
     '[attr.src]': 'current()', '[attr.data-src]': 'bbImg()', '[attr.srcset]': 'set()', '[attr.sizes]': 'set() ? sizes() : null',
     '[attr.width]': 'wh()[0]', '[attr.height]': 'wh()[1]', '[attr.decoding]': '"async"',
     '[attr.loading]': 'eager() ? null : "lazy"', '[attr.fetchpriority]': 'eager() ? "high" : null',
-    '[class.lz]': 'true', '[class.is-loaded]': 'done()', '(load)': 'onLoad()', '(error)': 'onLoad()'
+    '[class.lz]': 'true', '[class.is-loaded]': 'done()', '[class.is-broken]': 'broken()', '(load)': 'onLoad()', '(error)': 'onError()'
   }
 })
 export class BbImg {
@@ -42,28 +41,44 @@ export class BbImg {
   readonly w = input<number | undefined>(undefined);
   readonly h = input<number | undefined>(undefined);
   private el = inject<ElementRef<HTMLImageElement>>(ElementRef);
-  private show = signal(false);
   readonly done = signal(false);
+  readonly broken = signal(false);
   readonly wh = computed<[number, number]>(() => (this.w() && this.h() ? [this.w()!, this.h()!] : dims(this.bbImg())));
-  readonly current = computed(() => (this.eager() || this.show() ? this.bbImg() : PH(...this.wh())));
-  readonly set = computed(() => (this.eager() || this.show() ? srcset(this.bbImg()) : null));
+  // The real file is always in the HTML (good for Google Images too); the browser's native loading="lazy"
+  // decides when to fetch it. The old IntersectionObserver swap missed some tiles inside CSS-column
+  // galleries, which left them as empty boxes.
+  readonly current = computed(() => this.bbImg() || PH(...this.wh()));
+  private noSet = signal(false); // a responsive copy is missing → fall back to the main file
+  readonly set = computed(() => (!this.noSet() ? srcset(this.bbImg()) : null));
 
   constructor() {
     afterNextRender(() => {
-      if (this.eager()) { if (this.el.nativeElement.complete) this.onLoad(); return; }
-      loadIO.observe(this.el.nativeElement, () => this.show.set(true));
+      const img = this.el.nativeElement;
+      if (img.complete && img.naturalWidth > 0) this.onLoad(); // loaded before the app woke up (server-rendered page)
+      else if (img.complete && this.bbImg()) this.onError();
+      // safety net: never leave a tile invisible if the load event is missed
+      setTimeout(() => { if (!this.done() && img.complete && img.naturalWidth > 0) this.onLoad(); }, 4000);
     });
-    inject(DestroyRef).onDestroy(() => loadIO.unobserve(this.el.nativeElement));
     // when the url changes (e.g. filtered lists), reset
-    effect(() => { this.bbImg(); this.done.set(false); });
+    effect(() => { this.bbImg(); this.done.set(false); this.broken.set(false); this.noSet.set(false); });
   }
   onLoad() {
-    if (!this.eager() && !this.show()) return; // placeholder load
+    const img = this.el.nativeElement;
+    if (!img.currentSrc || img.currentSrc.startsWith('data:')) return; // placeholder
     this.done.set(true);
-    this.el.nativeElement.closest('.media')?.classList.add('is-loaded');
+    img.closest('.media')?.classList.add('is-loaded');
+  }
+  /** a missing file: keep the soft placeholder box instead of the browser's broken-image icon */
+  onError() {
+    if (!this.bbImg()) return;
+    // the -w480/-w960… copy failed (e.g. not created on import): retry once with the full-size file before giving up
+    if (this.set()) { this.noSet.set(true); const img = this.el.nativeElement; img.removeAttribute('srcset'); img.src = this.bbImg(); return; }
+    this.broken.set(true); this.onLoad();
+    // inside a photo grid/card a missing photo is simply left out (no blank tile, no broken-image icon)
+    this.el.nativeElement.closest('.gallery__item, .masonry__item, .pcard, .acard, [data-hide-broken]')?.classList.add('is-dead');
   }
   /** used by carousels/lightboxes that need the image now */
-  loadNow() { this.show.set(true); }
+  loadNow() { /* native lazy-loading handles it */ }
 }
 
 /** [bbReveal] — adds is-in / is-shown when the element scrolls into view (drives CSS animations). */
@@ -107,7 +122,8 @@ export class BbParallax {
     afterNextRender(async () => {
       if (this.motion.reduced) return;
       await this.motion.load();
-      const amt = +this.bbParallax() || 10, target = this.el.nativeElement.querySelector('img') || this.el.nativeElement;
+      const el = this.el.nativeElement, amt = +this.bbParallax() || 10, target = el.hasAttribute('data-px-self') ? el : el.querySelector('img') || el;
+      if (el.hasAttribute('data-px-desktop') && !this.motion.fine) return;
       tw = this.motion.gsap.fromTo(target, { yPercent: -amt / 2 }, { yPercent: amt / 2, ease: 'none', scrollTrigger: { trigger: this.el.nativeElement, start: 'top bottom', end: 'bottom top', scrub: true } });
     });
     inject(DestroyRef).onDestroy(() => { tw?.scrollTrigger?.kill(); tw?.kill(); });

@@ -2,7 +2,8 @@
   <div class="footer__big" aria-hidden="true">Busy Bee</div>
   <div class="footer__grid">
     <div>
-      <p class="footer__logo">Busy Bee <small>Studio</small></p>
+      @if (site.settings().logoUrl; as logo) { <p class="footer__logo logo-glitter" [style.--logo-mask]="'url(&quot;' + (site.settings().logoDarkUrl || logo) + '&quot;)'"><img class="footer__logo-img" [class.is-white]="site.settings().logoOnDark === 'white'" [src]="site.settings().logoDarkUrl || logo" [alt]="site.settings().name || 'Busy Bee Studio'" width="180" height="79" loading="lazy"></p> }
+      @else { <p class="footer__logo">Busy Bee <small>Studio</small></p> }
       <p class="footer__tag">Wedding, pre-wedding, maternity, kids, events &amp; commercial photography and films — Ghatkopar East, Mumbai.</p>
       <p class="footer__h footer__h--gap">Follow, like &amp; subscribe</p>
       <ul class="social" aria-label="Social media">

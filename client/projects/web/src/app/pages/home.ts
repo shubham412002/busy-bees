@@ -75,6 +75,10 @@ export class Home {
       const steps = Array.from(this.el.nativeElement.querySelectorAll('.step')) as HTMLElement[];
       const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { const n = +(e.target.getAttribute('data-step') || 0); if (n !== this.step()) { this.prev.set(this.step()); this.step.set(n); } } }), { rootMargin: '-45% 0px -45% 0px' });
       steps.forEach((s) => io.observe(s));
+      // services: while scrolling, the pinned photo follows the row crossing the middle of the screen (hover also switches it)
+      const svcLinks = Array.from(this.el.nativeElement.querySelectorAll('.services__list .svc')) as HTMLElement[];
+      const sio = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) this.svc.set(svcLinks.indexOf(e.target as HTMLElement)); }), { rootMargin: '-45% 0px -45% 0px' });
+      svcLinks.forEach((l) => sio.observe(l));
       // testimonials auto-rotate while visible
       let timer: any = null;
       const sec = this.el.nativeElement.querySelector('#testimonials');
@@ -82,7 +86,7 @@ export class Home {
       const vio = new IntersectionObserver(([e]) => (e.isIntersecting ? start() : clearInterval(timer)));
       if (sec) { vio.observe(sec); sec.addEventListener('mouseenter', () => clearInterval(timer)); sec.addEventListener('mouseleave', start); }
       this.restart = start;
-      destroy.onDestroy(() => { io.disconnect(); vio.disconnect(); clearInterval(timer); });
+      destroy.onDestroy(() => { io.disconnect(); vio.disconnect(); sio.disconnect(); clearInterval(timer); });
     });
   }
   private restart = () => {};

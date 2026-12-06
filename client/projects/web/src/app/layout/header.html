@@ -1,13 +1,17 @@
 <header class="nav" data-nav [class.is-compact]="compact()" [class.is-hidden]="hidden()" [class.is-locked]="locked()">
-  <a routerLink="/" class="nav__logo" aria-label="Busy Bee Studio — home"><span>Busy Bee</span><small>Studio</small></a>
+  <a routerLink="/" class="nav__logo" [class.logo-glitter]="!!site.settings().logoUrl" [style.--logo-mask]="site.settings().logoUrl ? 'url(&quot;' + (site.settings().logoDarkUrl || site.settings().logoUrl) + '&quot;)' : null" [attr.aria-label]="(site.settings().name || 'Busy Bee Studio') + ' — home'">
+    @if (site.settings().logoUrl; as logo) { <img class="nav__logo-img" [class.is-white]="site.settings().logoOnDark === 'white'" [src]="site.settings().logoDarkUrl || logo" [alt]="site.settings().name || 'Busy Bee Studio'" width="150" height="66" fetchpriority="high"> }
+    @else { <span>Busy Bee</span><small>Studio</small> }
+  </a>
   <nav aria-label="Primary">
     <ul class="nav__links">
       @for (item of site.nav(); track item.label) {
         @if (item.children) {
-          <li class="nav__item has-dd" [class.is-current]="groupCurrent(item)" [class.is-open]="openDd() === item.label" (mouseleave)="openDd.set(null)">
+          <li class="nav__item has-dd" [class.is-current]="groupCurrent(item)" [class.is-open]="openDd() === item.label"
+            (pointerenter)="hoverDd(item.label, $event)" (pointerleave)="leaveDd(item.label, $event)" (focusout)="blurDd(item.label, $event)">
             <button class="nav__dd-btn" type="button" [attr.aria-expanded]="openDd() === item.label" (click)="toggleDd(item.label)">{{ item.label }}<span aria-hidden="true">▾</span></button>
-            <ul class="nav__dd">
-              @for (c of item.children; track c.href) { <li><a [routerLink]="c.href" [attr.aria-current]="isCurrent(c.href) ? 'page' : null">{{ c.label }}</a></li> }
+            <ul class="nav__dd" (focusin)="openDd.set(item.label)">
+              @for (c of item.children; track c.href) { <li><a [routerLink]="c.href" [attr.aria-current]="isCurrent(c.href) ? 'page' : null" (click)="pickDd()">{{ c.label }}</a></li> }
             </ul>
           </li>
         } @else {
@@ -27,10 +31,10 @@
       @if (item.children) {
         <div class="menu__group">
           <button class="menu__toggle" type="button" [attr.aria-expanded]="openGroup() === item.label" (click)="openGroup.set(openGroup() === item.label ? null : item.label)"><i>0{{ i + 1 }}</i>{{ item.label }}<span aria-hidden="true">+</span></button>
-          <div class="menu__sub">@for (c of item.children; track c.href) { <a [routerLink]="c.href">{{ c.label }}</a> }</div>
+          <div class="menu__sub">@for (c of item.children; track c.href) { <a [routerLink]="c.href" (click)="closeMenu()">{{ c.label }}</a> }</div>
         </div>
       } @else {
-        <a [routerLink]="item.href" class="menu__link"><i>0{{ i + 1 }}</i>{{ item.label }}</a>
+        <a [routerLink]="item.href" class="menu__link" (click)="closeMenu()"><i>0{{ i + 1 }}</i>{{ item.label }}</a>
       }
     }
   </nav>

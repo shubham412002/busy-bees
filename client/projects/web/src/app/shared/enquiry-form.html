@@ -32,6 +32,15 @@
     @if (variant() === 'full') { <ng-container *ngTemplateOutlet="field; context: { k: 'endDate', label: 'Event end date', type: 'date' }" /> }
     @else { <ng-container *ngTemplateOutlet="field; context: { k: 'location', label: 'Location', type: 'text', ph: 'e.g. Mumbai' }" /> }
   </div>
+  @if (avail(); as a) {
+    <p class="form__avail" [attr.data-a]="a" role="status">
+      @switch (a) {
+        @case ('available') { ✓ Good news — we're available on that date. }
+        @case ('limited') { ● Only a few slots left on that date — send your enquiry to hold it. }
+        @case ('booked') { ✕ That date is fully booked, but send your enquiry — we may still be able to help or suggest a team. }
+      }
+    </p>
+  }
   <ng-container *ngTemplateOutlet="field; context: { k: 'story', label: variant() === 'full' ? 'Event details' : 'Tell us about your story', type: 'textarea', ph: variant() === 'full' ? 'e.g. If wedding, then specify all the ceremonies, rituals according to both the sides' : 'Events, guest count, venue, the vibe you’re dreaming of…' }" />
   @if (variant() === 'full') {
     <div class="form__row">
@@ -46,8 +55,8 @@
 } @else {
 <div class="success" data-success tabindex="-1" role="status">
   <svg class="success__mark" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-15"/></svg>
-  <p class="success__title">We've got your story.</p>
-  <p>Thank you. The Busy Bee team will get in touch with you shortly.</p>
+  <p class="success__title">{{ thanksTitle() }}</p>
+  <p>{{ thanksText() }}</p>
   <div class="success__ctas">
     <a class="btn btn--wa" [href]="waFromForm()" target="_blank" rel="noopener" data-track="whatsapp_click" data-track-label="success"><bb-icon name="whatsapp" /> Chat on WhatsApp</a>
     <button type="button" class="btn btn--line-light" (click)="reset()">Send another</button>
@@ -61,7 +70,7 @@
     @if (type === 'textarea') {
       <textarea [id]="id(k)" [name]="k" [rows]="variant() === 'modal' ? 2 : variant() === 'full' ? 4 : 3" [attr.placeholder]="ph || null" [value]="m()[k]" (input)="set(k, $any($event.target).value)" [attr.aria-invalid]="errors()[k] ? true : null" [attr.aria-describedby]="id(k) + '-err'"></textarea>
     } @else {
-      <input [id]="id(k)" [name]="k" [type]="type" [attr.autocomplete]="ac || null" [attr.inputmode]="im || null" [attr.placeholder]="ph || null" [attr.min]="type === 'number' ? 0 : null"
+      <input [id]="id(k)" [name]="k" [type]="type" [attr.autocomplete]="ac || null" [attr.inputmode]="im || null" [attr.placeholder]="ph || null" [attr.min]="type === 'number' ? 0 : type === 'date' ? today : null"
         [attr.required]="req ? true : null" [value]="m()[k]" (input)="set(k, $any($event.target).value)" [attr.aria-invalid]="errors()[k] ? true : null" [attr.aria-describedby]="id(k) + '-err'">
     }
     @if (errors()[k]) { <p class="field__err" [id]="id(k) + '-err'" aria-live="polite">{{ errors()[k] }}</p> }

@@ -27,7 +27,9 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { -webkit-text-size-adjust: 100%; }
+/* overflow-x: clip (not hidden): hidden on html+body turns body into a scroll container, which silently
+   breaks every position:sticky on the site (services photo, filter bars). clip stops sideways scroll only. */
+html { -webkit-text-size-adjust: 100%; overflow-x: clip; }
 html.lenis, html.lenis body { height: auto; }
 .lenis.lenis-smooth { scroll-behavior: auto !important; }
 .lenis.lenis-stopped { overflow: hidden; }
@@ -41,7 +43,7 @@ body {
   color: var(--ink);
   background: var(--paper);
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  overflow-x: clip;
   text-rendering: optimizeLegibility;
 }
 body.is-locked { overflow: hidden; }
@@ -158,6 +160,15 @@ body:not(.is-loading) .loader { clip-path: inset(0 0 100% 0); visibility: hidden
   html.has-cursor .cursor.is-hidden { opacity: 0; }
   .cursor__label { font-size: 10px; letter-spacing: .2em; text-transform: uppercase; font-weight: 600; color: var(--ink); opacity: 0; transition: opacity .2s; }
   .cursor.is-label .cursor__label { opacity: 1; }
+  /* Admin › Settings › Business › "Mouse cursor logo" replaces the plain dot with a small brand mark */
+  /* Brand cursor: the site logo (or "Mouse cursor logo" from Settings) on a small dark disc with a gold ring,
+     so a white/transparent logo reads on light and dark sections alike. Labels ("Play", "Explore") replace it. */
+  html.has-cursor .cursor.has-logo { width: 46px; height: 46px; margin: -23px 0 0 -23px; background: rgba(17,17,17,.88); mix-blend-mode: normal; border-radius: 50%; box-shadow: 0 0 0 1px rgba(180,154,106,.85), 0 6px 18px -6px rgba(0,0,0,.45); }
+  html.has-cursor .cursor.has-logo.is-link { width: 58px; height: 58px; margin: -29px 0 0 -29px; box-shadow: 0 0 0 1.5px var(--accent, #b49a6a), 0 8px 22px -6px rgba(0,0,0,.5); }
+  html.has-cursor .cursor.has-logo.is-label { width: 84px; height: 84px; margin: -42px 0 0 -42px; background: var(--paper); box-shadow: 0 0 0 1px rgba(180,154,106,.6); }
+  .cursor__logo { grid-area: 1 / 1; width: 74%; height: 74%; object-fit: contain; pointer-events: none; transition: opacity .2s, transform .35s var(--ease); }
+  .cursor__label { grid-area: 1 / 1; }
+  .cursor.is-label .cursor__logo { opacity: 0; transform: scale(.6); }
 }
 
 /* ---------- Nav ---------- */
@@ -174,7 +185,29 @@ body:not(.is-loading) .loader { clip-path: inset(0 0 100% 0); visibility: hidden
   -webkit-backdrop-filter: blur(10px) saturate(1.1); backdrop-filter: blur(10px) saturate(1.1);
 }
 .nav.is-hidden { transform: translateY(-100%); }
-.nav__logo { display: grid; line-height: 1; }
+.nav__logo { display: grid; line-height: 1; flex: none; align-self: center; }
+/* The logo always fits inside the bar (which shrinks when scrolled) and keeps its aspect ratio.
+   A logo exported on a solid box: run `npm run logo:transparent` (sets the dark-background version). */
+.nav__logo-img { display: block; height: calc(var(--nav-h) - 18px); width: auto; max-width: min(190px, 42vw); object-fit: contain; object-position: left center; transition: height .5s var(--ease); }
+.nav__logo-img.is-white, .footer__logo-img.is-white { filter: brightness(0) invert(1); }
+/* Animated gold glitter on the logo: a sparkle + light-sweep layer masked by the logo file itself, so it
+   only shimmers on the logo's strokes. Mask box matches the <img> (contain, left-aligned). */
+.logo-glitter { position: relative; display: inline-block; width: fit-content; }
+.logo-glitter::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background-image:
+    radial-gradient(circle, #fffbe9 0 1px, transparent 1.7px),
+    radial-gradient(circle, #b8892e 0 1px, transparent 1.6px),
+    radial-gradient(circle, #e9cf8e 0 .8px, transparent 1.4px),
+    linear-gradient(105deg, transparent 0 32%, rgba(214,178,98,.0) 38%, rgba(222,186,104,.95) 47%, #fff4cf 50%, rgba(222,186,104,.95) 53%, rgba(214,178,98,0) 62%, transparent 68% 100%);
+  background-size: 7px 6px, 11px 9px, 5px 13px, 300% 100%;
+  background-position: 0 0, 3px 4px, 2px 1px, 130% 0;
+  -webkit-mask: var(--logo-mask) left center / contain no-repeat; mask: var(--logo-mask) left center / contain no-repeat;
+  opacity: .9; /* normal blend: gold sparkles + sweep show on white strokes too (screen blend was invisible on white) */
+  animation: bb-logo-sweep 4.5s var(--ease-io) infinite, bb-logo-twinkle 1.6s steps(4) infinite; }
+@keyframes bb-logo-sweep { 0%, 25% { background-position: 0 0, 3px 4px, 2px 1px, 130% 0; } 75%, 100% { background-position: 0 0, 3px 4px, 2px 1px, -30% 0; } }
+@keyframes bb-logo-twinkle { 0% { background-size: 7px 6px, 11px 9px, 5px 13px, 300% 100%; opacity: .7; } 50% { background-size: 8px 5px, 10px 10px, 6px 12px, 300% 100%; opacity: 1; } 100% { background-size: 7px 6px, 11px 9px, 5px 13px, 300% 100%; opacity: .7; } }
+@media (prefers-reduced-motion: reduce) { .logo-glitter::after { animation: none; opacity: .35; } }
+.footer__logo-img { display: block; width: auto; height: auto; max-width: min(200px, 60vw); max-height: 90px; object-fit: contain; }
 .nav__logo span { font-family: var(--f-display); font-size: 24px; letter-spacing: .01em; }
 .nav__logo small { font-size: 9px; letter-spacing: .55em; text-transform: uppercase; opacity: .7; margin-top: 3px; }
 .nav__links { display: flex; gap: clamp(20px, 2.4vw, 40px); }
@@ -266,7 +299,7 @@ html.js-motion .split-line > span { transform: translateY(105%); }
 .statement__title .split-line:nth-child(3), .statement__title > span:nth-child(3) { padding-left: 8%; }
 .statement__title .split-line:nth-child(5), .statement__title > span:nth-child(5) { padding-left: 24%; }
 .statement__img { position: absolute; right: var(--gutter); top: 50%; width: clamp(200px, 28vw, 420px); aspect-ratio: 4 / 5; overflow: hidden; translate: 0 -50%; z-index: 1; }
-.statement__img img { width: 100%; height: 115%; object-fit: cover; }
+.statement__img img { display: block; width: 100%; height: 115%; object-fit: cover; translate: 0 -6.5%; } /* centred in its 15% overscan: the parallax never shows an empty strip */
 .statement__note { grid-column: 1 / span 5; margin-top: clamp(40px, 6vw, 80px); max-width: 400px; color: var(--muted); }
 
 /* ---------- Stories / portfolio ---------- */
@@ -304,16 +337,16 @@ html.js-motion .split-line > span { transform: translateY(105%); }
 /* editorial asymmetric placements */
 .project--a { grid-column: 1 / span 8; }
 .project--a .project__main { aspect-ratio: 16 / 10; }
-.project--a .project__sub { width: 32%; aspect-ratio: 4 / 5; right: -18%; bottom: 20%; }
+.project--a .project__sub { width: 32%; aspect-ratio: 4 / 5; right: -14%; top: 30%; }
 .project--b { grid-column: 10 / span 3; margin-top: 30%; }
 .project--b .project__main { aspect-ratio: 2 / 3; }
-.project--b .project__sub { width: 80%; aspect-ratio: 3 / 2; left: -55%; bottom: -12%; }
+.project--b .project__sub { width: 80%; aspect-ratio: 3 / 2; left: -55%; top: 52%; } /* anchored from the top: stays beside the photo, never over the title */
 .project--c { grid-column: 2 / span 6; }
 .project--c .project__main { aspect-ratio: 4 / 3; }
 .project--c .project__sub { width: 36%; aspect-ratio: 1; right: -12%; top: -14%; }
 .project--d { grid-column: 9 / span 4; margin-top: 18%; }
 .project--d .project__main { aspect-ratio: 3 / 4; }
-.project--d .project__sub { width: 70%; aspect-ratio: 3 / 2; left: -30%; bottom: -10%; }
+.project--d .project__sub { width: 70%; aspect-ratio: 3 / 2; left: -30%; top: 48%; }
 .project--e { grid-column: 1 / span 12; }
 .project--e .project__main { aspect-ratio: 21 / 9; }
 .project--f { grid-column: 1 / span 5; }
@@ -387,18 +420,23 @@ html.js-motion .reveal-mask.is-in img { clip-path: inset(0 0 0 0); transform: sc
 /* ---------- Services index ---------- */
 .services { background: var(--ink-2); color: var(--white); padding: var(--sec) var(--gutter); }
 .services__grid { max-width: var(--max); margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; column-gap: clamp(32px, 6vw, 120px); }
-.services__head { grid-column: 1; }
-.services__intro { color: rgba(255,255,255,.7); max-width: 420px; margin-top: 28px; }
-.services__preview { grid-column: 1; grid-row: 2; position: sticky; top: 100px; align-self: start; margin-top: 56px; width: min(100%, 440px); }
-.services__frame { position: relative; aspect-ratio: 4 / 5; overflow: hidden; background: #262626; }
+/* Heading row on top; below it a full-height photo is pinned on the left for the whole length of the list
+   (sized to the screen, so the entire photo is always visible while it sticks). */
+.services__head { grid-column: 1 / -1; grid-row: 1; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px 48px; margin-bottom: clamp(40px, 6vh, 72px); }
+.services__intro { color: rgba(255,255,255,.7); max-width: 420px; margin: 0; }
+.services__preview { grid-column: 1; grid-row: 2; position: sticky; top: calc(var(--hdr, 76px) + 24px); align-self: start; width: 100%; transition: top .45s var(--ease); }
+.services__frame { position: relative; height: clamp(320px, calc(100svh - var(--hdr, 76px) - 48px), 860px); overflow: hidden; background: #262626; }
+.services__frame .services__caption { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; margin: 0; padding: 48px 24px 20px; background: linear-gradient(transparent, rgba(0,0,0,.6)); }
 .services__frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.08); clip-path: inset(0 0 100% 0); transition: opacity .8s var(--ease), transform 1.4s var(--ease), clip-path 1s var(--ease-io); }
 .services__frame img.is-active { opacity: 1; transform: scale(1); clip-path: inset(0 0 0 0); }
 .services__caption { display: block; margin-top: 14px; font-family: var(--f-display); font-style: italic; font-size: 22px; color: var(--accent-soft); }
-.services__list { grid-column: 2; grid-row: 1 / span 2; border-top: 1px solid var(--line-dark); }
+.services__list { grid-column: 2; grid-row: 2; border-top: 1px solid var(--line-dark); }
 .svc {
   width: 100%; display: grid; grid-template-columns: 44px 1fr auto; align-items: baseline; column-gap: 16px; text-align: left;
   padding: clamp(18px, 2vw, 28px) 0; border-bottom: 1px solid var(--line-dark); position: relative;
 }
+/* desktop: taller rows give the pinned photo real scroll distance (it follows the row in the middle of the screen) */
+@media (min-width: 768px) { .svc { padding-block: clamp(28px, 5vh, 52px); } }
 .svc__n { font-size: 11px; letter-spacing: .2em; color: var(--muted-dark); }
 .svc__name { font-family: var(--f-display); font-size: clamp(30px, 3.6vw, 58px); line-height: 1; letter-spacing: -.01em; transition: transform .6s var(--ease), color .4s; }
 .svc__desc { grid-column: 2; font-size: 13px; color: var(--muted-dark); margin-top: 8px; max-height: 0; opacity: 0; overflow: hidden; transition: max-height .6s var(--ease), opacity .5s; }
@@ -429,15 +467,18 @@ html.js-motion .reveal-mask.is-in img { clip-path: inset(0 0 0 0); transform: sc
 .experience { padding: var(--sec) var(--gutter); max-width: var(--max); margin: 0 auto; }
 .experience__head { margin-bottom: clamp(48px, 7vw, 100px); }
 .experience__body { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(32px, 6vw, 120px); }
-.experience__media { position: sticky; top: 12vh; align-self: start; }
-.experience__stack { position: relative; aspect-ratio: 4 / 5; overflow: hidden; background: #e7e2d8; }
+/* pinned under the header and sized to the screen (a 4:5 box on a wide column was taller than the viewport,
+   so it stuck with its bottom cut off and the scroll felt uneven) */
+.experience__media { position: sticky; top: calc(var(--hdr, 76px) + 24px); align-self: start; transition: top .45s var(--ease); }
+.experience__stack { position: relative; height: clamp(320px, calc(100svh - var(--hdr, 76px) - 90px), 820px); max-width: 680px; overflow: hidden; background: #e7e2d8; }
+.experience__progress { max-width: 680px; }
 .experience__stack img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; clip-path: inset(100% 0 0 0); transition: clip-path 1.2s var(--ease-io); }
 .experience__stack img.is-active { clip-path: inset(0 0 0 0); z-index: 2; }
 .experience__stack img.was-active { clip-path: inset(0 0 0 0); z-index: 1; }
 .experience__progress { height: 1px; background: var(--line); margin-top: 18px; }
 .experience__progress span { display: block; height: 100%; background: var(--ink); width: 25%; transition: width .8s var(--ease); }
 .steps { display: grid; }
-.step { min-height: 70vh; display: flex; flex-direction: column; justify-content: center; border-top: 1px solid var(--line); padding: 40px 0; opacity: .28; transition: opacity .6s var(--ease); }
+.step { min-height: 62svh; display: flex; flex-direction: column; justify-content: center; border-top: 1px solid var(--line); padding: 40px 0; opacity: .28; transition: opacity .6s var(--ease); }
 .step.is-active { opacity: 1; }
 .step__n { font-family: var(--f-display); font-size: clamp(64px, 8vw, 120px); line-height: 1; color: var(--accent); font-style: italic; }
 .step h3 { font-family: var(--f-display); font-weight: 400; font-size: clamp(34px, 3.6vw, 58px); line-height: 1; margin: 12px 0 18px; }
@@ -617,7 +658,21 @@ html.js-motion .reveal-mask.is-in img { clip-path: inset(0 0 0 0); transform: sc
 
 /* ---------- Footer ---------- */
 .footer { background: var(--ink); color: var(--white); padding: 0 var(--gutter) calc(32px + env(safe-area-inset-bottom)); overflow: hidden; border-top: 1px solid var(--line-dark); }
-.footer__big { font-family: var(--f-display); font-size: clamp(90px, 21vw, 360px); line-height: .8; letter-spacing: -.04em; color: transparent; -webkit-text-stroke: 1px rgba(255,255,255,.14); text-align: center; padding-top: 56px; white-space: nowrap; }
+.footer__big { font-family: var(--f-display); font-size: clamp(90px, 21vw, 360px); line-height: .8; letter-spacing: -.04em; color: transparent; -webkit-text-stroke: 1px rgba(217,201,168,.32); text-align: center; padding-top: 56px; white-space: nowrap;
+  /* gold glitter, clipped to the letters: two twinkling sparkle layers + a slow light sweep over a dim gold base */
+  background-image:
+    radial-gradient(circle, rgba(255,248,230,.95) 0 1px, transparent 1.6px),
+    radial-gradient(circle, rgba(217,201,168,.9) 0 .8px, transparent 1.4px),
+    linear-gradient(105deg, transparent 0 38%, rgba(255,240,205,.55) 47%, rgba(217,201,168,.9) 50%, rgba(255,240,205,.55) 53%, transparent 62% 100%),
+    linear-gradient(180deg, rgba(180,154,106,.30), rgba(120,98,60,.22));
+  background-size: 23px 19px, 37px 31px, 260% 100%, 100% 100%;
+  background-position: 0 0, 11px 7px, 120% 0, 0 0;
+  -webkit-background-clip: text; background-clip: text;
+  animation: bb-glitter 9s linear infinite, bb-twinkle 2.4s steps(6) infinite;
+}
+@keyframes bb-glitter { from { background-position: 0 0, 11px 7px, 140% 0, 0 0; } to { background-position: 0 0, 11px 7px, -40% 0, 0 0; } }
+@keyframes bb-twinkle { 0% { background-size: 23px 19px, 37px 31px, 260% 100%, 100% 100%; } 50% { background-size: 24px 18px, 35px 33px, 260% 100%, 100% 100%; } 100% { background-size: 23px 19px, 37px 31px, 260% 100%, 100% 100%; } }
+@media (prefers-reduced-motion: reduce) { .footer__big { animation: none; } }
 .footer__grid { max-width: var(--max); margin: 56px auto 0; display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: 32px; }
 .footer__grid a { display: block; padding: 5px 0; color: rgba(255,255,255,.75); font-size: 14px; transition: color .3s; }
 .footer__grid a:hover { color: var(--accent-soft); }
@@ -653,17 +708,49 @@ html.js-motion .reveal-mask.is-in img { clip-path: inset(0 0 0 0); transform: sc
 .detail__story { max-width: 560px; margin-top: 24px; color: rgba(255,255,255,.75); font-size: 17px; }
 .detail__gallery { max-width: var(--max); margin: 0 auto; columns: 3 280px; column-gap: 16px; }
 .detail__gallery figure { break-inside: avoid; margin-bottom: 16px; overflow: hidden; background: var(--ink-2); cursor: zoom-in; }
-.detail__gallery img { width: 100%; opacity: 0; transform: translateY(30px); transition: opacity .9s var(--ease), transform 1.1s var(--ease); }
-.detail__gallery img.is-loaded { opacity: 1; transform: none; }
+.detail__gallery img { display: block; width: 100%; height: auto; }
 .detail__foot { max-width: var(--max); margin: 72px auto 0; display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; border-top: 1px solid var(--line-dark); padding-top: 40px; }
 .detail__foot p { font-family: var(--f-display); font-style: italic; font-size: clamp(28px, 3vw, 44px); }
 
 /* ---------- Lightbox ---------- */
-.lightbox { position: fixed; inset: 0; z-index: 800; background: rgba(10,10,10,.96); display: grid; place-items: center; padding: 64px var(--gutter); opacity: 0; transition: opacity .5s var(--ease); }
+.lightbox { position: fixed; inset: 0; z-index: 800; background: rgba(8,8,8,.985); display: grid; place-items: center; padding: 64px var(--gutter); opacity: 0; transition: opacity .5s var(--ease); }
 .lightbox[hidden] { display: none; }
 .lightbox.is-open { opacity: 1; }
 .lightbox__stage { width: 100%; height: 100%; display: grid; place-items: center; }
 .lightbox__stage img { max-height: 100%; max-width: 100%; width: auto; object-fit: contain; animation: zoomIn .7s var(--ease); }
+/* Photos: the stage is a definite box between the controls (a % height inside an auto grid row resolved to
+   nothing, so tall/large photos overflowed the screen). The whole photo always fits, counter sits below it. */
+.lightbox:not(.is-video) .lightbox__stage { position: absolute; inset: max(64px, env(safe-area-inset-top)) clamp(56px, 7vw, 110px) max(52px, env(safe-area-inset-bottom)); width: auto; height: auto;
+  display: flex; align-items: center; justify-content: center; } /* flex, not grid: an auto grid row made max-height:100% resolve to nothing */
+.lightbox:not(.is-video) .lightbox__stage img { min-width: 0; min-height: 0; }
+.lightbox:not(.is-video) .lightbox__stage img { display: block; width: auto; height: auto; max-width: 100%; max-height: 100%; object-fit: contain; }
+@media (max-width: 767.98px) { .lightbox:not(.is-video) .lightbox__stage { inset: 60px 10px 48px; } }
+.lightbox__count { z-index: 2; pointer-events: none; }
+/* gallery mode: thumbnail strip along the bottom, photo stage above it */
+.lightbox.has-thumbs:not(.is-video) .lightbox__stage { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 74px + 34px); }
+.lightbox.has-thumbs .lightbox__count { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 74px + 8px); }
+.lightbox__thumbs { position: absolute; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); z-index: 3; display: flex; gap: 8px; padding: 0 max(16px, calc(50% - 480px)); overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
+.lightbox__thumbs::-webkit-scrollbar { display: none; }
+.lightbox__thumb { flex: none; width: 74px; height: 74px; padding: 0; border: 1px solid transparent; border-radius: 4px; overflow: hidden; opacity: .45; scroll-snap-align: center; transition: opacity .3s, border-color .3s, transform .3s var(--ease); background: #1d1d1d; cursor: pointer; }
+.lightbox__thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lightbox__thumb:hover { opacity: .85; }
+.lightbox__thumb.is-active { opacity: 1; border-color: var(--accent-soft); transform: translateY(-3px); }
+/* direction-aware entrance; while the finger drags, no animation (it follows 1:1) and it snaps back if released early */
+.lightbox__stage img[data-dir="next"] { animation: lb-in-next .45s var(--ease); }
+.lightbox__stage img[data-dir="prev"] { animation: lb-in-prev .45s var(--ease); }
+.lightbox__stage img { transition: translate .35s var(--ease), opacity .35s; touch-action: pan-y; }
+.lightbox__stage img.is-dragging { transition: none; animation: none; }
+@keyframes lb-in-next { from { opacity: 0; translate: 60px 0; } to { opacity: 1; translate: 0 0; } }
+@keyframes lb-in-prev { from { opacity: 0; translate: -60px 0; } to { opacity: 1; translate: 0 0; } }
+@media (max-width: 767.98px) {
+  .lightbox__thumb { width: 52px; height: 52px; }
+  .lightbox.has-thumbs:not(.is-video) .lightbox__stage { inset: 60px 10px calc(max(12px, env(safe-area-inset-bottom)) + 52px + 34px); }
+  .lightbox.has-thumbs .lightbox__count { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 52px + 8px); }
+  .lightbox__thumbs { bottom: max(12px, env(safe-area-inset-bottom)); gap: 6px; }
+}
+/* fast clicks on the arrows double-click-selected the photo: the gold ::selection colour tinted the whole image */
+.lightbox, .lightbox * { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.lightbox img { -webkit-user-drag: none; }
 .lightbox__stage iframe { width: min(100%, 1200px, calc((100dvh - 170px) * 16 / 9)); aspect-ratio: 16 / 9; height: auto; border: 0; background: #000; }
 .lightbox.is-video .lightbox__stage { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
 .lightbox__yt { font-size: 12px; letter-spacing: .18em; text-transform: uppercase; color: var(--muted-dark); transition: color .3s; }
@@ -680,7 +767,9 @@ html.js-motion .is-in .split-line > span, html.js-motion .split-line.is-in > spa
 html.js-motion [data-reveal].is-in { opacity: 1; transform: none; }
 .principle, .post, .insta__tile, .masonry__item { transition: opacity 1s var(--ease), translate 1.2s var(--ease); }
 html.js-motion .principle:not(.is-in), html.js-motion .post:not(.is-in), html.js-motion .insta__tile:not(.is-in), html.js-motion .masonry__item:not(.is-in) { opacity: 0; translate: 0 50px; }
-html.js-motion .project:not(.is-in) { opacity: 0; translate: 0 70px; }
+@supports (animation-timeline: view()) { @media (prefers-reduced-motion: no-preference) {
+  html.js-motion .project:not(.is-out) { animation: bb-block-in linear both; animation-timeline: view(); animation-range: entry 0% entry 45%; }
+} }
 .project { transition: opacity .8s var(--ease), transform .8s var(--ease), filter .6s, translate 1.3s var(--ease); }
 .insta__tile:nth-child(2), .post:nth-child(2) { transition-delay: .08s; }
 .insta__tile:nth-child(3), .post:nth-child(3) { transition-delay: .16s; }
@@ -717,16 +806,16 @@ body.is-ready .hero__ctas { transition-delay: .75s; }
   .nav.is-compact { --nav-h: 58px; }
 
   .statement { min-height: auto; }
-  .statement__img { position: relative; right: auto; top: auto; translate: none; grid-column: 7 / -1; grid-row: 1; width: 100%; margin-bottom: -18%; }
+  .statement__img { position: relative; right: auto; top: auto; translate: none; grid-column: 7 / -1; grid-row: 1; width: 100%; margin-bottom: 28px; } /* stacked: never under the heading */
   .statement__title { grid-row: 2; }
   .statement__note { grid-column: 1 / -1; }
 
   .projects { row-gap: 72px; }
   .project--a, .project--c, .project--e, .project--g { grid-column: 1 / -1; margin-top: 0; }
   .project--b, .project--d, .project--f, .project--h { grid-column: span 6; margin-top: 0; }
-  .project--a .project__sub { right: 4%; bottom: -14%; width: 28%; }
+  .project--a .project__sub { right: 4%; top: 6%; width: 28%; }
   .project--b .project__sub, .project--d .project__sub, .project--h .project__sub { display: none; }
-  .project--c .project__sub { right: 4%; top: -10%; width: 26%; }
+  .project--c .project__sub { right: 4%; top: 4%; width: 26%; }
   .project--f .project__sub { right: -8%; width: 38%; }
 
   /* horizontal section becomes swipe gallery */
@@ -743,6 +832,7 @@ body.is-ready .hero__ctas { transition-delay: .75s; }
   .principles { grid-template-columns: repeat(2, 1fr); row-gap: 48px; }
 
   .services__grid { grid-template-columns: 1fr; }
+  .services__head { margin-bottom: 0; }
   .services__preview { display: none; }
   .services__list { grid-column: 1; grid-row: auto; margin-top: 48px; }
   .svc__desc { max-height: 40px; opacity: 1; }
@@ -884,26 +974,32 @@ body.is-ready .hero__ctas { transition-delay: .75s; }
 @keyframes shimmer { from { background-position: 120% 0; } to { background-position: -120% 0; } }
 .hscroll .media, .services .media, .about .media, .testimonials .media, .location .media, .enquire .media, .detail .media, .lead .media, .phero .media, .footer .media { background: #222; }
 .hscroll .media::after, .about .media::after { background: linear-gradient(100deg, transparent 20%, rgba(255,255,255,.07) 50%, transparent 80%); background-size: 220% 100%; }
+/* a file missing on disk: the whole card is removed from grids/lists instead of showing an empty tile;
+   a lone image (not inside a card) just stays hidden rather than showing the browser's broken-image icon */
+/* .media (above) sets position:relative and comes later than these components' own rules — that silently
+   turned the floating story photos and the statement photo into in-flow boxes that landed on the titles */
+.project__sub.media { position: absolute; }
+@media (min-width: 992px) {
+  .statement__img.media { position: absolute; }
+  .statement__title { max-width: calc(100% - clamp(200px, 28vw, 420px) - 32px); } /* heading never runs under the photo */
+}
+.gallery__item.is-dead, .masonry__item.is-dead, .pcard.is-dead, .acard.is-dead, [data-hide-broken].is-dead { display: none !important; }
+img.is-broken { opacity: 0 !important; }
 
-img.lz { transition: opacity 1s var(--ease), scale 1.6s var(--ease), translate 1.3s var(--ease), clip-path 1.3s var(--ease-io), filter 1.2s var(--ease), transform 1.4s var(--ease); }
-img.lz:not(.is-loaded) { opacity: 0; }
-html.js-motion [data-anim] img.lz { opacity: 0; }
-html.js-motion [data-anim="up"] img.lz { translate: 0 6%; scale: 1.1; }
-html.js-motion [data-anim="fade"] img.lz { scale: 1.04; }
-html.js-motion [data-anim="scale"] img.lz { scale: 1.28; }
-html.js-motion [data-anim="zoom"] img.lz { scale: 1.18; filter: blur(10px); }
-html.js-motion [data-anim="curtain"] img.lz { clip-path: inset(0 0 100% 0); opacity: 1; scale: 1.12; }
-html.js-motion [data-anim="left"] img.lz { clip-path: inset(0 100% 0 0); opacity: 1; scale: 1.08; }
-html.js-motion [data-anim="right"] img.lz { clip-path: inset(0 0 0 100%); opacity: 1; }
-html.js-motion [data-anim].is-shown img.lz.is-loaded { opacity: 1; translate: 0 0; scale: 1; filter: none; clip-path: inset(0 0 0 0); }
-html.js-motion .services__frame img.lz:not(.is-active), html.js-motion .testimonials__media img.lz:not(.is-active) { opacity: 0; }
-/* non-image blocks with data-anim (film cards, info cards, map) */
-html.js-motion [data-anim]:not(.media) { opacity: 0; translate: 0 40px; transition: opacity .9s var(--ease), translate 1.1s var(--ease); }
-html.js-motion [data-anim]:not(.media).is-shown { opacity: 1; translate: 0 0; }
-.films__grid [data-anim]:nth-child(3n+2), .reviews__rail [data-anim]:nth-child(3n+2) { transition-delay: .08s; }
-.films__grid [data-anim]:nth-child(3n+3), .reviews__rail [data-anim]:nth-child(3n+3) { transition-delay: .16s; }
-.gallery__item:nth-child(3n+2) img.lz { transition-delay: .06s; }
-.gallery__item:nth-child(3n+3) img.lz { transition-delay: .12s; }
+/* Images are ALWAYS visible — nothing waits for a JS "loaded"/"in view" class (a missed load event or
+   IntersectionObserver callback used to leave grid tiles blank until clicked). The reveal is a pure-CSS
+   scroll-driven animation whose progress comes from the element's position, so it can never get stuck;
+   browsers without scroll timelines simply show everything immediately. */
+img.lz { opacity: 1; }
+html.js-motion .services__frame img.lz:not(.is-active), html.js-motion .testimonials__media img.lz:not(.is-active) { opacity: 0; transition: opacity 1s var(--ease); }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    html.js-motion [data-anim] img.lz { animation: bb-img-in linear both; animation-timeline: view(); animation-range: entry 0% entry 70%; }
+    html.js-motion [data-anim]:not(.media) { animation: bb-block-in linear both; animation-timeline: view(); animation-range: entry 0% entry 55%; }
+  }
+}
+@keyframes bb-img-in { from { scale: 1.12; opacity: .35; } to { scale: 1; opacity: 1; } }
+@keyframes bb-block-in { from { opacity: 0; translate: 0 40px; } to { opacity: 1; translate: 0 0; } }
 
 /* ---------- Header: dropdowns + locked / offset behaviour ---------- */
 .nav__links { align-items: center; }
@@ -919,8 +1015,9 @@ html.js-motion [data-anim]:not(.media).is-shown { opacity: 1; translate: 0 0; }
 .nav__dd::before { content: ""; position: absolute; top: -12px; left: 0; right: 0; height: 12px; }
 .nav__dd a { display: block; padding: 10px 20px; font-size: 13px; letter-spacing: .04em; text-transform: none; color: rgba(255,255,255,.8); transition: color .3s, padding .4s var(--ease), background .3s; }
 .nav__dd a:hover, .nav__dd a[aria-current] { color: var(--accent-soft); padding-left: 26px; background: rgba(255,255,255,.03); }
-.nav__item.has-dd:hover .nav__dd, .nav__item.has-dd:focus-within .nav__dd, .nav__item.has-dd.is-open .nav__dd { opacity: 1; visibility: visible; translate: 0 0; transition-delay: 0s; }
-.nav__item.has-dd:hover .nav__dd-btn span, .nav__item.has-dd.is-open .nav__dd-btn span { transform: rotate(180deg); }
+/* open state comes only from .is-open (set by the header component), so choosing a link closes it */
+.nav__item.has-dd.is-open .nav__dd { opacity: 1; visibility: visible; translate: 0 0; transition-delay: 0s; }
+.nav__item.has-dd.is-open .nav__dd-btn span { transform: rotate(180deg); }
 .nav { transition: height .5s var(--ease), background .5s var(--ease), color .5s var(--ease), translate .45s var(--ease); }
 .nav.is-hidden { transform: none; translate: 0 -100%; }
 .nav.is-locked { translate: 0 0 !important; }
@@ -1191,7 +1288,8 @@ body.is-ready .phero__sub { transition-delay: .5s; }
   .filter-bar { padding: 10px 0; }
   .filter-bar .filter { margin-bottom: 0; }
   .gmap { aspect-ratio: 1 / 1; }
-  .lightbox__nav { top: auto; bottom: 16px; translate: none; }
+  .lightbox__nav { width: 40px; height: 40px; font-size: 15px; background: rgba(17,17,17,.55); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); } /* centred on the sides, clear of the thumbnail strip */
+  .lightbox__nav--prev { left: 8px; } .lightbox__nav--next { right: 8px; }
 }
 @media (max-width: 389.98px) {
   .gallery { columns: 1; }
@@ -1286,7 +1384,7 @@ body.is-fixed-lock { position: fixed; left: 0; right: 0; width: 100%; }
   .hero__sub { font-size: 15px; margin-bottom: 26px; }
   .hero__ctas { gap: 10px; }
   .statement { padding-top: 72px; padding-bottom: 72px; }
-  .statement__img { grid-column: 5 / -1; margin-bottom: -24%; }
+  .statement__img { grid-column: 5 / -1; margin-bottom: 24px; }
   .statement__note { font-size: 15px; }
   .filter-bar { margin-left: 0; margin-right: 0; }
   .filter { padding: 0 16px; gap: 6px; scroll-snap-type: x proximity; }

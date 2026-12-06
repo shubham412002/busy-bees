@@ -15,10 +15,13 @@ export const oneLine = (s: string = '') => inline(String(s || '').replace(/\s*\n
 /** Plain text → paragraphs (blank line separated). */
 export const paras = (s: string = '') => String(s || '').split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
 
-/** Width/height from filenames like "photo-1030x686-1.jpg" (both old WP files and new uploads use this). */
+/** Width/height from filenames like "photo-1030x686-1.jpg". Uploads append the REAL processed size last
+ *  ("old-wp-name-300x131-1-990f3e-1200x524.webp"), so the last WxH wins; -w480 variant suffixes are ignored. */
 export function dims(url: string = '', fallback: [number, number] = [1200, 800]): [number, number] {
-  const m = String(url).match(/(\d{3,5})x(\d{3,5})/);
-  return m ? [+m[1], +m[2]] : fallback;
+  const file = String(url).split(/[?#]/)[0].split('/').pop() || '';
+  const all = [...file.matchAll(/(\d{2,5})x(\d{2,5})/g)];
+  const m = all[all.length - 1];
+  return m && +m[1] > 0 && +m[2] > 0 ? [+m[1], +m[2]] : fallback;
 }
 
 /** srcset for images processed by the admin uploader (/uploads/..-WxH.webp → -w480/-w960/-w1600/-w2400 variants). */

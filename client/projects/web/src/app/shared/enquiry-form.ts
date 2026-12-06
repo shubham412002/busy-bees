@@ -6,6 +6,7 @@ import { Api } from '../core/api';
 import { Analytics, SERVICE_TO_TYPE, WhatsApp } from '../core/services';
 import { DIRECTIVES } from '../core/directives';
 import { Icon } from './ui';
+import { Site } from '../core/site';
 
 const TYPES = ['Wedding', 'Pre-Wedding', 'Maternity', 'Newborn / Kids', 'Event', 'Commercial', 'Other'];
 
@@ -32,6 +33,12 @@ export class EnquiryForm {
   readonly errors = signal<Record<string, string>>({});
   readonly sending = signal(false);
   readonly sent = signal(false);
+  private site = inject(Site);
+  private sentName = signal('');
+  /** Admin › Settings › Thank-you & auto-reply — {name} becomes the visitor's first name */
+  readonly thanksTitle = computed(() => this.fill(this.site.settings().thankYouTitle || "We've got your story."));
+  readonly thanksText = computed(() => this.fill(this.site.settings().thankYouText || 'Thank you. The Busy Bee team will get in touch with you shortly.'));
+  private fill(t: string) { return String(t).replace(/\{name\}/g, this.sentName() || 'there'); }
   private started = false;
 
   readonly summary = computed(() => {
@@ -57,9 +64,19 @@ export class EnquiryForm {
   id(n: string) { return `${this.idp()}-${n}`; }
   set(k: string, v: string) {
     this.m.update((d) => ({ ...d, [k]: v })); this.clearErr(k);
+    if (k === 'date') this.checkDate(v);
     if (k === 'eventType') { this.wa.service.set(v); this.an.track('service_select', { service: v, source: 'form_' + this.variant() }); }
   }
-  focus() { if (!this.started) { this.started = true; this.an.track('form_start', { form: this.variant() }); } }
+  focus() { if (!this.started) { this.started = true; this.startedAt = Date.now(); this.an.track('form_start', { form: this.variant() }); } }
+  private startedAt = 0;
+  readonly today = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+  /** live "is this date free?" hint under the date field (Admin › Settings › Bookings) */
+  readonly avail = signal<'' | 'available' | 'limited' | 'booked'>('');
+  private checkDate(v: string) {
+    this.avail.set('');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || v < this.today) return;
+    this.api.get<any>('availability?date=' + v).subscribe({ next: (r) => { if (this.m()['date'] === v) this.avail.set(r?.status || ''); }, error: () => {} });
+  }
   clearErr(k: string) { if (this.errors()[k]) this.errors.update((e) => { const n = { ...e }; delete n[k]; return n; }); }
 
   private validate(): boolean {
@@ -86,9 +103,9 @@ export class EnquiryForm {
     }
     this.sending.set(true);
     const { company, ...data } = this.m();
-    this.api.post('enquiries', { ...data, form: this.variant(), service: this.wa.service(), page: typeof location !== 'undefined' ? location.href : this.router.url }).subscribe({
+    this.api.post('enquiries', { ...data, elapsed: this.startedAt ? Date.now() - this.startedAt : 0, form: this.variant(), service: this.wa.service(), page: typeof location !== 'undefined' ? location.href : this.router.url }).subscribe({
       next: () => {
-        this.sending.set(false); this.sent.set(true);
+        this.sentName.set(String(data['name'] || '').trim().split(/\s+/)[0]); this.sending.set(false); this.sent.set(true);
         this.an.track('generate_lead', { event_type: data['eventType'], form: this.variant() });
         try { localStorage.setItem('bb_lead_done', '1'); } catch { /* private mode */ }
         setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>('[data-success]')?.focus());

@@ -41,9 +41,9 @@
   <div class="projects" data-projects [class.is-filtered]="applied() !== 'all'">
     @for (it of items(); track $index) {
       <a class="project" [class]="'project project--' + it.v" [class.is-out]="phase() === 'out' || (phase() === 'in' && matches(it, applied()))" [class.is-gone]="!matches(it, applied())"
-        [routerLink]="it.link || '/photography/wedding/'" data-cursor="Explore" bbReveal>
+        [routerLink]="it.link || '/photography/wedding/'" data-cursor="Explore" data-hide-broken bbReveal>
         <div class="project__main media" [attr.data-anim]="it.v === 'e' ? 'curtain' : it.v === 'g' ? 'left' : 'up'" bbReveal><img [bbImg]="it.image" [attr.alt]="it.title + ' — Busy Bee Studio'"></div>
-        @if (it.subImage) { <div class="project__sub media" data-anim="scale" bbReveal><img [bbImg]="it.subImage" alt=""></div> }
+        @if (it.subImage) { <div class="project__sub media" data-anim="scale" data-hide-broken bbReveal><img [bbImg]="it.subImage" alt=""></div> }
         <div class="project__meta"><span class="project__cat">{{ it.catLabel }}</span><h3>{{ it.title }}</h3><span class="project__loc">{{ it.line }}</span><span class="project__arrow" aria-hidden="true">↗</span></div>
       </a>
     }
@@ -88,7 +88,7 @@
   </div>
   <ol class="principles">
     @for (p of ph.principles || []; track $index) {
-      <li class="principle" bbReveal><figure class="media reveal-mask" [attr.data-anim]="panims[$index % 4]" bbReveal><img [bbImg]="p.image" [attr.alt]="p.title"></figure>
+      <li class="principle" bbReveal [style.--i]="$index"><figure class="media reveal-mask" [attr.data-anim]="panims[$index % 4]" bbReveal><img [bbImg]="p.image" [attr.alt]="p.title"></figure>
         <div><span class="principle__num">0{{ $index + 1 }}</span><h3>{{ p.title }}</h3><p>{{ p.text }}</p></div></li>
     }
   </ol>
@@ -99,13 +99,16 @@
 <section class="services" id="services" aria-labelledby="services-title">
   <div class="services__grid">
     <div class="services__head">
-      <p class="eyebrow eyebrow--light">{{ sv.eyebrow }}</p>
-      <h2 class="display display--light" id="services-title">@for (l of lines(sv.title); track $index) { <span [innerHTML]="l"></span> }</h2>
+      <div>
+        <p class="eyebrow eyebrow--light">{{ sv.eyebrow }}</p>
+        <h2 class="display display--light" id="services-title">@for (l of lines(sv.title); track $index) { <span [innerHTML]="l"></span> }</h2>
+      </div>
       <p class="services__intro">{{ sv.intro }}</p>
     </div>
+    <!-- full-height photo pinned on the left while the list scrolls; follows hover / the row in view -->
     <div class="services__preview" aria-hidden="true">
-      <div class="services__frame">@for (x of sv.items || []; track $index) { <img [bbImg]="x.image" alt="" [class.is-active]="svc() === $index"> }</div>
-      <span class="services__caption">{{ (sv.items || [])[svc()]?.name }}</span>
+      <div class="services__frame">@for (x of sv.items || []; track $index) { <img [bbImg]="x.image" alt="" [class.is-active]="svc() === $index"> }
+        <span class="services__caption">{{ (sv.items || [])[svc()]?.name }}</span></div>
     </div>
     <ul class="services__list">
       @for (x of sv.items || []; track $index) {
@@ -169,7 +172,7 @@
   </div>
   <div class="masonry">
     @for (x of bt.items || []; track $index) {
-      <figure class="masonry__item media" data-anim="up" bbReveal data-cursor="View" tabindex="0" role="button" [attr.aria-label]="'View photo: ' + (x.alt || x.caption)" (click)="openBts($index)" (keydown.enter)="openBts($index)">
+      <figure class="masonry__item media" data-anim="up" bbReveal [bbParallax]="$index % 3 === 0 ? -8 : $index % 3 === 1 ? 6 : 14" data-px-self data-px-desktop data-cursor="View" tabindex="0" role="button" [attr.aria-label]="'View photo: ' + (x.alt || x.caption)" (click)="openBts($index)" (keydown.enter)="openBts($index)">
         <img [bbImg]="x.image" [attr.alt]="x.alt || x.caption"><figcaption>{{ x.caption }}</figcaption></figure>
     }
   </div>
