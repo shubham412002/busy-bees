@@ -24,14 +24,33 @@ async function get(url, { timeout = 12_000 } = {}) {
 
 /* ---------------- video status ---------------- */
 /** Returns "ok" | "no-embed" (owner disabled embedding / private) | "unavailable" (deleted, wrong ID) | "unknown" (network problem) */
-export async function checkVideo(id) {
+export async function checkVideo(id) { return (await checkVideoDetail(id)).status; }
+
+/** { status, reason } — the reason is shown in Admin › Films. With YOUTUBE_API_KEY the exact cause
+ *  (private / embedding off / deleted) comes from the Data API; otherwise from the oEmbed status code. */
+export async function checkVideoDetail(id) {
+  const key = CONFIG.youtube.apiKey;
+  if (key) {
+    try {
+      const r = await get(`https://www.googleapis.com/youtube/v3/videos?part=status&id=${encodeURIComponent(id)}&key=${encodeURIComponent(key)}`);
+      if (r.ok) {
+        const v = (await r.json()).items?.[0];
+        if (!v) return { status: "unavailable", reason: "YouTube: video deleted or the ID is wrong" };
+        if (v.status.privacyStatus === "private") return { status: "no-embed", reason: "YouTube: video is Private" };
+        if (v.status.embeddable === false) return { status: "no-embed", reason: "YouTube: “Allow embedding” is switched off" };
+        if (v.status.uploadStatus && !["processed", "uploaded"].includes(v.status.uploadStatus)) return { status: "unavailable", reason: `YouTube: upload ${v.status.uploadStatus}` };
+        return { status: "ok", reason: "" };
+      }
+    } catch { /* fall back to oEmbed */ }
+  }
   try {
     const r = await get(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent("https://www.youtube.com/watch?v=" + id)}`);
-    if (r.ok) return "ok";
-    if (r.status === 401 || r.status === 403) return "no-embed";
-    if (r.status === 400 || r.status === 404) return "unavailable";
-    return "unknown";
-  } catch { return "unknown"; }
+    if (r.ok) return { status: "ok", reason: "" };
+    if (r.status === 401 || r.status === 403) return { status: "no-embed", reason: `YouTube oEmbed ${r.status}: embedding is switched off or the video is private` };
+    if (r.status === 404) return { status: "unavailable", reason: "YouTube oEmbed 404: video deleted or the ID is wrong" };
+    if (r.status === 400) return { status: "unavailable", reason: "YouTube oEmbed 400: not a valid video ID" };
+    return { status: "unknown", reason: `YouTube answered ${r.status} — will retry` };
+  } catch (e) { return { status: "unknown", reason: `Network problem: ${e.message}` }; }
 }
 
 async function pool(items, size, fn) {
@@ -43,15 +62,21 @@ async function pool(items, size, fn) {
 export async function checkAllFilms() {
   const films = await Film.find({}).select("youtubeId title category").lean();
   const now = new Date();
-  const results = await pool(films, 6, async (f) => ({ f, status: await checkVideo(f.youtubeId) }));
+  const results = await pool(films, 6, async (f) => ({ f, ...(await checkVideoDetail(f.youtubeId)) }));
+  // If most videos suddenly "fail" in one run, YouTube is blocking/rate-limiting this server — not every
+  // film being deleted. Don't hide anything in bulk on such a run; just report it.
+  const failing = results.filter((x) => x.status === "no-embed" || x.status === "unavailable").length;
+  const suspicious = films.length >= 6 && failing / films.length > 0.6;
+  if (suspicious) console.warn(`  YouTube check: ${failing}/${films.length} videos reported unplayable at once — looks like YouTube is blocking this server; nothing was hidden.`);
   const bad = [];
-  for (const { f, status } of results) {
+  for (const { f, status, reason } of results) {
     if (status === "unknown") continue; // don't hide anything because the internet blipped
-    await Film.updateOne({ _id: f._id }, { $set: { status, checkedAt: now } });
-    if (status !== "ok") bad.push({ id: f.youtubeId, title: f.title, category: f.category, status });
+    if (suspicious && status !== "ok") continue;
+    await Film.updateOne({ _id: f._id }, { $set: { status, statusReason: reason || "", checkedAt: now } });
+    if (status !== "ok") bad.push({ id: f.youtubeId, title: f.title, category: f.category, status, reason });
   }
   const unknown = results.filter((x) => x.status === "unknown").length;
-  return { checked: films.length - unknown, unknown, ok: results.filter((x) => x.status === "ok").length, hidden: bad.length, bad };
+  return { checked: films.length - unknown, unknown, ok: results.filter((x) => x.status === "ok").length, hidden: bad.length, bad, ...(suspicious ? { skipped: failing, warning: "YouTube reported most videos as unplayable at once, so nothing was hidden. Try again later." } : {}) };
 }
 
 /* ---------------- channel ---------------- */

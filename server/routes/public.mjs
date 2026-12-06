@@ -1,7 +1,8 @@
 import express from "express";
 import { Setting, Page, Project, Film, Review, Post, Enquiry } from "../models.mjs";
 import { asyncH, bodyToHtml, rateLimit, clean } from "../lib/util.mjs";
-import { notifyEnquiry } from "../lib/mail.mjs";
+import { notifyEnquiry, autoReply } from "../lib/mail.mjs";
+import { pushLead } from "../lib/push.mjs";
 import { LIVE_FILM } from "../lib/youtube.mjs";
 
 export const NAV = [
@@ -134,19 +135,49 @@ publicRouter.get("/posts/:slug", asyncH(async (req, res) => {
   void projects;
 }));
 
+/* Date availability hint on the enquiry form (Admin › Settings › Bookings) */
+publicRouter.get("/availability", asyncH(async (req, res) => {
+  const date = String(req.query.date || "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.json({ status: "" });
+  const settings = await getSettings();
+  const max = +settings.maxEventsPerDay || 0;
+  const blocked = String(settings.blockedDates || "").split(",").map((d) => d.trim()).filter(Boolean);
+  if (blocked.includes(date)) return res.json({ status: "booked" });
+  if (!max) return res.json({ status: "" }); // feature not configured — no hint
+  const count = await Enquiry.countDocuments({ date, status: { $ne: "spam" } });
+  res.json({ status: count >= max ? "booked" : count >= max - 1 ? "limited" : "available" });
+}));
+
 /* Enquiries */
 const LIMITS = { name: 120, lastName: 120, email: 200, phone: 40, eventType: 60, date: 20, endDate: 20, location: 200, guests: 10, story: 4000, service: 80, form: 20, page: 500 };
 publicRouter.post("/enquiries", rateLimit({ windowMs: 10 * 60_000, max: 8, message: "You've sent a few enquiries already — we'll be in touch soon, or WhatsApp us." }), asyncH(async (req, res) => {
   const b = clean(req.body || {});
-  if (b.company) return res.json({ ok: true }); // honeypot
+  // honeypot only: a real visitor (even one using browser autofill) can legitimately submit in well under a
+  // second, so timing was dropped as a signal — it silently discarded genuine leads with a false "success".
+  if (b.company) return res.json({ ok: true });
   const d = {};
-  for (const [k, max] of Object.entries(LIMITS)) if (b[k] !== undefined && b[k] !== null) d[k] = String(b[k]).trim().slice(0, max);
+  // only plain strings/numbers are accepted; control characters and HTML tags are stripped
+  const tidy = (v, max) => String(v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").replace(/<[^>]*>/g, "").trim().slice(0, max);
+  for (const [k, max] of Object.entries(LIMITS)) if (typeof b[k] === "string" || typeof b[k] === "number") d[k] = tidy(b[k], max);
   const digits = (d.phone || "").replace(/\D/g, "");
   if (!d.name || d.name.length < 2) return res.status(400).json({ error: "Please tell us your name.", field: "name" });
-  if (digits.length < 10 || digits.length > 13) return res.status(400).json({ error: "Please enter a valid phone number.", field: "phone" });
+  if (/https?:\/\/|www\./i.test(d.name)) return res.status(400).json({ error: "Please enter just your name.", field: "name" });
+  if (digits.length < 10 || digits.length > 13 || /^(\d)\1+$/.test(digits)) return res.status(400).json({ error: "Please enter a valid phone number.", field: "phone" });
   if (d.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.email)) return res.status(400).json({ error: "Please check your email address.", field: "email" });
   if (!d.eventType) return res.status(400).json({ error: "Please choose an event type.", field: "eventType" });
-  const enq = await Enquiry.create({ ...d, ip: req.ip, ua: String(req.headers["user-agent"] || "").slice(0, 300) });
-  notifyEnquiry(enq, await getSettings());
+  for (const k of ["date", "endDate"]) if (d[k] && !/^\d{4}-\d{2}-\d{2}$/.test(d[k])) return res.status(400).json({ error: "Please pick the date from the calendar.", field: k });
+  if (d.date && d.endDate && d.endDate < d.date) return res.status(400).json({ error: "The end date is before the start date.", field: "endDate" });
+  // same phone within 10 minutes (double-click, back-and-resubmit): don't create a duplicate lead or send emails twice
+  const dupe = await Enquiry.findOne({ phone: d.phone, createdAt: { $gt: new Date(Date.now() - 10 * 60_000) } }).select("_id").lean();
+  if (dupe) return res.status(201).json({ ok: true, id: dupe._id });
+  // link-stuffed messages are kept (Admin › Leads, marked spam) but trigger no emails or notifications
+  const links = ((d.story || "") + " " + (d.location || "")).match(/https?:\/\/|www\./gi)?.length || 0;
+  const spam = links > 2 || /\b(viagra|casino|crypto ?invest|seo services|backlinks?)\b/i.test(d.story || "");
+  const enq = await Enquiry.create({ ...d, ...(spam ? { status: "spam" } : {}), ip: req.ip, ua: String(req.headers["user-agent"] || "").slice(0, 300) });
+  if (spam) { console.warn(`  [enquiry] marked as spam: ${enq._id}`); return res.status(201).json({ ok: true, id: enq._id }); }
+  const settings = await getSettings();
+  notifyEnquiry(enq, settings).catch((e) => console.error("notifyEnquiry failed:", e));
+  autoReply(enq, settings).then((r) => r.length && console.log(`  [enquiry ${enq._id}] auto-reply: ${r.join(", ")}`)).catch((e) => console.error("autoReply failed:", e));
+  pushLead(enq).catch((e) => console.error("pushLead failed:", e));
   res.status(201).json({ ok: true, id: enq._id });
 }));

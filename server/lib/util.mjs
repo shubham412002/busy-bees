@@ -20,9 +20,25 @@ export function requireAuth(req, res, next) {
   const h = req.headers.authorization || "";
   const token = h.startsWith("Bearer ") ? h.slice(7) : null;
   if (!token) return res.status(401).json({ error: "Please log in." });
-  try { req.user = jwt.verify(token, CONFIG.jwtSecret); next(); }
-  catch { res.status(401).json({ error: "Your session has expired. Please log in again." }); }
+  let claims;
+  try { claims = jwt.verify(token, CONFIG.jwtSecret); }
+  catch { return res.status(401).json({ error: "Your session has expired. Please log in again." }); }
+  // a removed user (or a changed role) takes effect within a minute, not after the 7-day token expires
+  userCheck(claims.sub).then((u) => {
+    if (!u) return res.status(401).json({ error: "Your account no longer exists. Please log in again." });
+    req.user = { ...claims, role: u.role }; next();
+  }).catch(next);
 }
+const userCache = new Map();
+async function userCheck(id) {
+  const hit = userCache.get(id);
+  if (hit && hit.exp > Date.now()) return hit.u;
+  const { User } = await import("../models.mjs");
+  const u = await User.findById(id).select("role").lean().catch(() => null);
+  userCache.set(id, { u, exp: Date.now() + 60_000 });
+  return u;
+}
+export const forgetUser = (id) => userCache.delete(String(id));
 export const requireAdmin = (req, res, next) => req.user?.role === "admin" ? next() : res.status(403).json({ error: "Only admins can do this." });
 
 /* ---------- tiny in-memory rate limiter ---------- */
@@ -58,4 +74,6 @@ export function setPath(obj, path, val) {
 }
 
 /* strip anything that isn't a plain value (defence against operator injection in filters) */
-export const clean = (v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([k]) => !k.startsWith("$")).map(([k, x]) => [k, clean(x)])) : v);
+const BAD_KEY = (k) => k.startsWith("$") || k === "__proto__" || k === "constructor" || k === "prototype";
+export const clean = (v) => Array.isArray(v) ? v.map(clean)
+  : v && typeof v === "object" && !(v instanceof Date) ? Object.fromEntries(Object.entries(v).filter(([k]) => !BAD_KEY(k)).map(([k, x]) => [k, clean(x)])) : v;

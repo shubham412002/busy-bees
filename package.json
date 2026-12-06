@@ -8,6 +8,9 @@
     "install:all": "npm install && npm --prefix client install",
     "build": "npm --prefix client run build:all",
     "seed": "node server/seed/seed.mjs",
+    "import-images": "node server/scripts/import-images.mjs",
+    "logo:transparent": "node server/scripts/logo-transparent.mjs",
+    "optimize-images": "node server/scripts/optimize-images.mjs",
     "start": "node server/index.mjs",
     "dev:api": "node --watch server/index.mjs",
     "dev:web": "npm --prefix client run start:web",
@@ -26,6 +29,7 @@
     "mongoose": "^8.24.4",
     "multer": "^2.4.0",
     "nodemailer": "^10.0.11",
-    "sharp": "^0.35.5"
+    "sharp": "^0.35.5",
+    "web-push": "^4.0.0"
   }
 }

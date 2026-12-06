@@ -28,18 +28,34 @@ app.use(compression());
 app.use(express.json({ limit: "2mb" }));
 
 /* ---------- API ---------- */
+// MongoDB down: answer at once with a clear 503 instead of hanging on mongoose's command buffer
+app.use("/api", (req, res, next) => mongoose.connection.readyState === 1 ? next()
+  : res.status(503).set("Retry-After", "15").json({ error: "The database is temporarily unavailable. Please try again in a minute." }));
 app.use("/api/public", publicRouter);
 app.use("/api/admin", adminRouter);
 app.use("/api", (req, res) => res.status(404).json({ error: "Not found" }));
 app.use("/api", (err, req, res, next) => {
   const status = err.status || (err.name === "ValidationError" || err.name === "CastError" ? 400 : err.code === "LIMIT_FILE_SIZE" ? 413 : 500);
-  if (status >= 500) console.error(err);
+  if (status >= 500) console.error(`  [api] ${req.method} ${req.originalUrl} → ${status}:`, err.stack || err);
+  else if (err.type === "entity.parse.failed") return res.status(400).json({ error: "The request body is not valid JSON." });
+  else if (err.type === "entity.too.large") return res.status(413).json({ error: "The request is too large." });
   res.status(status).json({ error: status >= 500 && !(err instanceof HttpError) ? "Something went wrong on the server." : err.message });
 });
 
 /* ---------- uploads ---------- */
+// fallthrough (not an error) for missing files: no ENOENT stack traces in the log. A missing responsive
+// copy (photo-…-1200x800-w480.webp) is answered with the full-size file so the image still shows.
 fs.mkdirSync(CONFIG.uploadsDir, { recursive: true });
-app.use("/uploads", express.static(CONFIG.uploadsDir, { maxAge: "30d", immutable: true, index: false, fallthrough: false }));
+const UPLOADS_ROOT = path.resolve(CONFIG.uploadsDir);
+app.use("/uploads", express.static(UPLOADS_ROOT, { maxAge: "30d", immutable: true, index: false, fallthrough: true }), (req, res) => {
+  const m = req.path.match(/^(\/.+)-w\d{3,4}\.webp$/);
+  if (m && (req.method === "GET" || req.method === "HEAD")) {
+    let rel; try { rel = decodeURIComponent(m[1]) + ".webp"; } catch { rel = ""; }
+    const master = path.resolve(UPLOADS_ROOT, "." + rel);
+    if (rel && master.startsWith(UPLOADS_ROOT + path.sep) && fs.existsSync(master)) return res.sendFile(master, { maxAge: "1h" });
+  }
+  res.status(404).type("text/plain").send("Not found");
+});
 
 /* ---------- SEO files ---------- */
 app.get("/robots.txt", (req, res) => res.type("text/plain").send(`User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\n\nSitemap: ${CONFIG.siteUrl}/sitemap.xml\n`));
@@ -86,10 +102,32 @@ async function ensureAdmin() {
   console.log(`\n  ✓ Created first admin user\n    email:    ${CONFIG.adminEmail}\n    password: ${CONFIG.adminPassword ? "(from ADMIN_PASSWORD)" : password}\n    → change it after logging in (Admin › Users)\n`);
 }
 
-await mongoose.connect(CONFIG.mongoUri, { serverSelectionTimeoutMS: 8000 });
-await ensureAdmin();
-if (!(await Setting.findOne({ key: "site" }))) { console.log("  Empty database — loading the Busy Bee Studio content…"); await runSeed(); }
+// Mongo dropping out *after* startup must not crash the process — without a listener here, an
+// unhandled 'error' event on the connection would throw and take the whole server down.
+mongoose.connection.on("error", (e) => console.error("  MongoDB connection error:", e.message));
+mongoose.connection.on("disconnected", () => console.error("  MongoDB disconnected — API requests will fail until it reconnects."));
+mongoose.connection.on("reconnected", () => console.log("  MongoDB reconnected."));
+
+process.on("unhandledRejection", (e) => console.error("  Unhandled promise rejection:", e?.stack || e));
+process.on("uncaughtException", (e) => console.error("  Uncaught exception:", e?.stack || e));
+
+// The web server starts even when MongoDB is unreachable (the API answers 503 meanwhile) and keeps
+// retrying in the background, instead of exiting and leaving the whole site down.
+const safeUri = String(CONFIG.mongoUri).replace(/\/\/[^@/]*@/, "//***@");
+async function connectDb(attempt = 1) {
+  try {
+    await mongoose.connect(CONFIG.mongoUri, { serverSelectionTimeoutMS: 8000 });
+    console.log(`  ✓ Connected to MongoDB (${safeUri})`);
+    await ensureAdmin();
+    if (!(await Setting.findOne({ key: "site" }))) { console.log("  Empty database — loading the Busy Bee Studio content…"); await runSeed(); }
+    startAutoSync(); // checks every film + imports new YouTube uploads (YOUTUBE_SYNC_HOURS, default 6)
+  } catch (e) {
+    const wait = Math.min(60, 5 * attempt);
+    console.error(`  ✗ Could not connect to MongoDB at ${safeUri}: ${e.message}\n    Retrying in ${wait}s — start MongoDB or fix MONGODB_URI in .env.`);
+    setTimeout(() => connectDb(attempt + 1), wait * 1000).unref?.();
+  }
+}
 app.listen(CONFIG.port, CONFIG.host, () => {
   console.log(`\n  Busy Bee Studio running\n    Website: http://localhost:${CONFIG.port}/\n    Admin:   http://localhost:${CONFIG.port}/admin/\n`);
-  startAutoSync(); // checks every film + imports new YouTube uploads (YOUTUBE_SYNC_HOURS, default 6)
+  connectDb();
 });

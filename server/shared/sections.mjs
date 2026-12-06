@@ -137,13 +137,39 @@ export const SECTION_DEFS = {
 export const SETTINGS_DEF = [
   { id: "business", label: "Business", fields: [
     { key: "name", label: "Business name", type: "text" }, { key: "founders", label: "Founders (comma separated)", type: "text" },
-    { key: "logoUrl", label: "Logo", type: "image" }, { key: "ogImage", label: "Default share image", type: "image" }
+    { key: "logoUrl", label: "Website logo (header, footer, Google) — PNG/SVG with transparent background", type: "image" }, { key: "logoDarkUrl", label: "Logo version for dark backgrounds (optional — the header and footer are dark)", type: "image" }, { key: "logoOnDark", label: "If there is no dark version", type: "select", options: ["original", "white"] }, { key: "cursorLogo", label: "Mouse cursor logo (small SVG/PNG — empty = the website logo)", type: "image" }, { key: "ogImage", label: "Default share image", type: "image" }
   ]},
   { id: "contact", label: "Contact", fields: [
     { key: "phone", label: "Phone (display)", type: "text" }, { key: "phoneHref", label: "Phone (dial, e.g. +919699577832)", type: "text" },
-    { key: "whatsapp", label: "WhatsApp number (digits, with country code)", type: "text" },
-    { key: "whatsappTemplate", label: "WhatsApp message ({service} is replaced)", type: "textarea" },
-    { key: "emails", label: "Emails (comma separated)", type: "text" }, { key: "notifyEmail", label: "Send new enquiries to", type: "text" }
+    { key: "emails", label: "Emails shown on the site (comma separated)", type: "text" }
+  ]},
+  { id: "whatsapp", label: "WhatsApp chat button", fields: [
+    { key: "whatsapp", label: "WhatsApp chat number — digits with country code, e.g. 919699577832", type: "text" },
+    { key: "whatsappTemplate", label: "First message visitors send ({service} becomes the service they were looking at)", type: "textarea" }
+  ]},
+  { id: "autoReply", label: "Thank-you & auto-reply to the person who enquired", fields: [
+    { key: "thankYouTitle", label: "Thank-you heading on the website after sending ({name} = their first name)", type: "text" },
+    { key: "thankYouText", label: "Thank-you text on the website", type: "textarea" },
+    { key: "autoReplyEmail", label: "Send an automatic thank-you email (needs SMTP in .env and an email in the form)", type: "select", options: ["yes", "no"] },
+    { key: "autoReplySubject", label: "Email subject ({name}, {service})", type: "text" },
+    { key: "autoReplyBody", label: "Email / WhatsApp message ({name}, {service}, {phone} = studio phone)", type: "textarea" },
+    { key: "autoReplyWhatsapp", label: "Also send it on WhatsApp (needs WhatsApp Cloud API keys in .env)", type: "select", options: ["no", "yes"] }
+  ]},
+  { id: "bookings", label: "Bookings & date availability", fields: [
+    { key: "maxEventsPerDay", label: "How many events your team can cover on one day (the enquiry form shows “available / few slots left / booked” for the chosen date)", type: "number" },
+    { key: "blockedDates", label: "Dates you are not available (YYYY-MM-DD, comma separated)", type: "textarea" },
+    { key: "reviewMessage", label: "Message when asking a happy client for a Google review ({name}, {link})", type: "textarea" }
+  ]},
+  { id: "leadAlerts", label: "Lead alerts — who gets told about every new enquiry", fields: [
+    { key: "notifyEmail", label: "Email(s) for new enquiries (comma separated)", type: "text" },
+    { key: "leadAlerts", label: "People to alert", type: "list", item: [
+      { key: "name", label: "Name", type: "text" },
+      { key: "email", label: "Email (optional)", type: "text" },
+      { key: "whatsapp", label: "WhatsApp number with country code (optional)", type: "text" },
+      { key: "callmebotKey", label: "CallMeBot API key for this number (free — needed for WhatsApp alerts)", type: "text" },
+      { key: "active", label: "Send alerts", type: "select", options: ["yes", "no"] }
+    ] },
+    { key: "leadWebhook", label: "Webhook URL (optional — Zapier / Make / WhatsApp Business tool receives every lead as JSON)", type: "url" }
   ]},
   { id: "address", label: "Address & map", fields: [
     { key: "address.line1", label: "Address line 1", type: "text" }, { key: "address.line2", label: "Address line 2", type: "text" },

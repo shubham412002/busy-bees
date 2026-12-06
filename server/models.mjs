@@ -49,8 +49,9 @@ export const Film = model("Film", new Schema({
   published: { type: Boolean, default: true },
   // filled in by the YouTube checker / channel sync (server/lib/youtube.mjs)
   status: { type: String, enum: ["unknown", "ok", "no-embed", "unavailable"], default: "unknown", index: true },
+  statusReason: { type: String, default: "" },   // why it can't play, as reported by YouTube (shown in Admin › Films)
   checkedAt: Date,
-  publishedAt: Date,                              // upload date on YouTube
+  publishedAt: Date,                             // upload date on YouTube
   ytTitle: { type: String, default: "" },         // original YouTube title
   source: { type: String, default: "manual" }     // manual | seed | youtube
 }, opts));
@@ -114,6 +115,20 @@ export const User = model("User", new Schema({
   passwordHash: { type: String, required: true },
   role: { type: String, enum: ["admin", "editor"], default: "admin" },
   lastLogin: Date
+}, opts));
+
+/* Small key/value store (e.g. generated VAPID keys for push notifications) */
+export const Meta = model("Meta", new Schema({
+  key: { type: String, required: true, unique: true },
+  value: Mixed
+}, opts));
+
+/* Push notification subscriptions for the installable admin app (PWA) */
+export const PushSub = model("PushSub", new Schema({
+  endpoint: { type: String, required: true, unique: true },
+  keys: { p256dh: String, auth: String },
+  user: String,
+  ua: { type: String, default: "" }
 }, opts));
 
 export const MODELS = { projects: Project, films: Film, reviews: Review, posts: Post, pages: Page, media: Media, enquiries: Enquiry, users: User };

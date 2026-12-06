@@ -4,18 +4,23 @@ import bcrypt from "bcryptjs";
 import { CONFIG } from "../config.mjs";
 import { Setting, Page, Project, Film, Review, Post, Media, Enquiry, User } from "../models.mjs";
 import { asyncH, requireAuth, requireAdmin, signToken, rateLimit, slugify, youtubeId, clean, HttpError } from "../lib/util.mjs";
-import { saveImage, saveFile, importRemote, removeMediaFiles } from "../lib/media.mjs";
+import { saveImage, saveFile, importRemote, importAllRemote, removeMediaFiles } from "../lib/media.mjs";
 import { SECTION_DEFS, SETTINGS_DEF } from "../shared/sections.mjs";
-import { syncChannel, checkAllFilms, checkVideo, lastSync } from "../lib/youtube.mjs";
+import { syncChannel, checkAllFilms, checkVideoDetail, lastSync } from "../lib/youtube.mjs";
+import * as push from "../lib/push.mjs";
 import { bustCache, getSettings, FILM_CATS, PHOTO_CATS } from "./public.mjs";
 
 export const adminRouter = express.Router();
+
+// a fixed dummy hash so a "no such user" login takes the same time as a wrong-password one (no email-enumeration-by-timing)
+const DUMMY_HASH = bcrypt.hashSync("not-a-real-password", 11);
 
 /* ---------------- auth ---------------- */
 adminRouter.post("/auth/login", rateLimit({ windowMs: 15 * 60_000, max: 12, message: "Too many login attempts. Try again in 15 minutes." }), asyncH(async (req, res) => {
   const email = String(req.body?.email || "").toLowerCase().trim(), password = String(req.body?.password || "");
   const u = await User.findOne({ email });
-  if (!u || !(await bcrypt.compare(password, u.passwordHash))) return res.status(401).json({ error: "Wrong email or password." });
+  const ok = await bcrypt.compare(password, u?.passwordHash || DUMMY_HASH);
+  if (!u || !ok) return res.status(401).json({ error: "Wrong email or password." });
   u.lastLogin = new Date(); await u.save();
   res.json({ token: signToken(u), user: { id: u._id, email: u.email, name: u.name, role: u.role } });
 }));
@@ -124,10 +129,10 @@ crud("films", Film, { filters: ["category", "status"], search: ["title", "type",
     b.youtubeId = yt;
     const prev = id ? await Film.findById(id).select("youtubeId").lean() : null;
     if (!prev || prev.youtubeId !== yt) {
-      const status = await checkVideo(yt);
-      if (status === "unavailable") throw new HttpError(400, "That video is deleted, private or the link is wrong — YouTube says it's unavailable.");
-      if (status === "no-embed") throw new HttpError(400, "That video can't play on other websites. In YouTube Studio open the video › Show more › tick “Allow embedding”, then try again.");
-      b.status = status; b.checkedAt = new Date();
+      const { status, reason } = await checkVideoDetail(yt);
+      if (status === "unavailable") throw new HttpError(400, `That video is deleted or the link is wrong (${reason}).`);
+      if (status === "no-embed") throw new HttpError(400, `That video can't play on other websites (${reason}). In YouTube Studio open the video › Show more › make it Public and tick “Allow embedding”, then try again.`);
+      b.status = status; b.statusReason = reason || ""; b.checkedAt = new Date();
       if (!id) { const dup = await Film.findOne({ youtubeId: yt }).lean(); if (dup) throw new HttpError(400, `This video is already in Films (“${dup.title}”, ${FILM_CATS[dup.category]}).`); }
     }
   }
@@ -219,9 +224,21 @@ adminRouter.delete("/media/:id", asyncH(async (req, res) => {
 }));
 adminRouter.post("/media/import", asyncH(async (req, res) => {
   const url = String(req.body?.url || "");
-  if (!/^https?:\/\//.test(url)) throw new HttpError(400, "Enter a full image URL (https://…).");
-  res.status(201).json(await importRemote(url, String(req.body?.alt || "")));
+  if (!/^https?:\/\//.test(url) || url.length > 2000) throw new HttpError(400, "Enter a full image URL (https://…).");
+  let m;
+  try { m = await importRemote(url, String(req.body?.alt || "").slice(0, 300)); }
+  catch (e) { throw new HttpError(400, e.message || "Could not download an image from that link."); } // show the reason, not a generic 500
+  res.status(201).json(m);
 }));
+
+/* ---------------- push notifications (installable admin app) ---------------- */
+adminRouter.get("/push/key", asyncH(async (req, res) => res.json({ key: await push.publicKey() })));
+adminRouter.post("/push/subscribe", asyncH(async (req, res) => {
+  await push.subscribe(req.body?.subscription, String(req.user.sub), String(req.headers["user-agent"] || ""));
+  res.json({ ok: true });
+}));
+adminRouter.post("/push/unsubscribe", asyncH(async (req, res) => { await push.unsubscribe(req.body?.endpoint); res.json({ ok: true }); }));
+adminRouter.post("/push/test", asyncH(async (req, res) => res.json(await push.pushAll({ title: "Busy Bee Admin", body: "Notifications are working." }, { user: String(req.user.sub) }))));
 
 /**
  * Copy every remote image used anywhere on the site (e.g. the old WordPress uploads)
@@ -229,22 +246,6 @@ adminRouter.post("/media/import", asyncH(async (req, res) => {
  */
 adminRouter.post("/media/import-all", requireAdmin, asyncH(async (req, res) => {
   const host = String(req.body?.host || "busybeestudio.in/wp-content");
-  const map = new Map(); const errors = [];
-  const swap = async (u) => {
-    if (typeof u !== "string" || !u.includes(host)) return u;
-    if (!map.has(u)) { try { map.set(u, (await importRemote(u)).url); } catch (e) { errors.push(e.message); map.set(u, u); } }
-    return map.get(u);
-  };
-  const deep = async (v) => Array.isArray(v) ? Promise.all(v.map(deep)) : v && typeof v === "object" ? Object.fromEntries(await Promise.all(Object.entries(v).map(async ([k, x]) => [k, await deep(x)]))) : swap(v);
-  let docs = 0;
-  for (const M of [Project, Post, Page, Review]) {
-    for (const d of await M.find({}).lean()) {
-      const { _id, createdAt, updatedAt, __v, ...rest } = d;
-      const next = await deep(rest);
-      if (JSON.stringify(next) !== JSON.stringify(rest)) { await M.updateOne({ _id }, { $set: next }); docs++; }
-    }
-  }
-  const s = await Setting.findOne({ key: "site" }).lean();
-  if (s) { const data = await deep(s.data); await Setting.updateOne({ key: "site" }, { $set: { data } }); }
-  res.json({ imported: [...map.values()].filter((v) => v.startsWith("/uploads/")).length, documentsUpdated: docs, errors: errors.slice(0, 20) });
+  const r = await importAllRemote(host);
+  res.json({ imported: r.imported, documentsUpdated: r.documentsUpdated, errors: Object.values(r.failedReasons).slice(0, 20) });
 }));

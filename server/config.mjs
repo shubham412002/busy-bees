@@ -7,27 +7,34 @@ import { fileURLToPath } from "node:url";
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 const env = (k, d) => (process.env[k] === undefined || process.env[k] === "" ? d : process.env[k]);
+// a malformed numeric env value (e.g. MAX_IMAGE_MB=abc) must fall back to the default, not become NaN —
+// a NaN limit makes every size comparison silently false, which turns size limits off instead of erroring loudly
+const num = (k, d) => { const n = +env(k, d); return Number.isFinite(n) ? n : d; };
 
 export const CONFIG = {
-  port: +env("PORT", 4000),
+  port: num("PORT", 4000),
   host: env("HOST", "0.0.0.0"),
   mongoUri: env("MONGODB_URI", "mongodb://127.0.0.1:27017/busybee"),
   jwtSecret: jwtSecret(),
   jwtExpires: env("JWT_EXPIRES", "7d"),
   siteUrl: env("SITE_URL", "https://busybeestudio.in").replace(/\/$/, ""),
   uploadsDir: path.resolve(ROOT, env("UPLOADS_DIR", "uploads")),
-  maxImageMb: +env("MAX_IMAGE_MB", 25),
-  maxVideoMb: +env("MAX_VIDEO_MB", 300),
+  maxImageMb: num("MAX_IMAGE_MB", 25),
+  maxVideoMb: num("MAX_VIDEO_MB", 300),
   adminEmail: env("ADMIN_EMAIL", "admin@busybeestudio.in"),
   adminPassword: env("ADMIN_PASSWORD", ""),
   smtp: {
-    host: env("SMTP_HOST", ""), port: +env("SMTP_PORT", 587), secure: env("SMTP_SECURE", "false") === "true",
+    host: env("SMTP_HOST", ""), port: num("SMTP_PORT", 587), secure: env("SMTP_SECURE", "false") === "true",
     user: env("SMTP_USER", ""), pass: env("SMTP_PASS", ""), from: env("SMTP_FROM", "")
+  },
+  whatsapp: {
+    token: env("WHATSAPP_TOKEN", ""), phoneId: env("WHATSAPP_PHONE_ID", ""),
+    template: env("WHATSAPP_TEMPLATE", "lead_thank_you"), lang: env("WHATSAPP_TEMPLATE_LANG", "en")
   },
   youtube: {
     channel: env("YOUTUBE_CHANNEL", "UCY6fARSP-m-AYPYx6X7bz2g"), // @busybee.studio — handle, URL or UC… ID
     apiKey: env("YOUTUBE_API_KEY", ""),                          // optional: imports the whole channel, not just the latest 15
-    autoSyncHours: +env("YOUTUBE_SYNC_HOURS", 6),                 // 0 = off
+    autoSyncHours: num("YOUTUBE_SYNC_HOURS", 6),                  // 0 = off
     includeShorts: env("YOUTUBE_INCLUDE_SHORTS", "false") === "true"
   },
   webDist: path.resolve(ROOT, "client/dist/web"),
