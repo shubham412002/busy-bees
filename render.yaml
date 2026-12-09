@@ -1,0 +1,50 @@
+# Render Blueprint — one free web service runs the website (SSR), the admin panel (/admin) and the API.
+# Render › New › Blueprint › pick this GitHub repo. It asks for the values marked sync: false.
+# Database: MongoDB Atlas (free M0). See HANDBOOK.md › "Free demo on Render".
+services:
+  - type: web
+    name: busy-bee-studio
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: npm ci && npm --prefix client ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /robots.txt
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "true"
+      # Render terminates https — let the SSR renderer see the real https:// URL
+      - key: NG_TRUST_PROXY_HEADERS
+        value: x-forwarded-proto,x-forwarded-for
+      # demo copy — keep it off Google until it moves to the real domain (then delete this or set false)
+      - key: NOINDEX
+        value: "true"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: MONGODB_URI
+        sync: false
+      - key: SITE_URL
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: YOUTUBE_SYNC_HOURS
+        value: "6"
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_SECURE
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SMTP_FROM
+        sync: false

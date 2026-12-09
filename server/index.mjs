@@ -26,6 +26,8 @@ app.use(helmet({
 }));
 app.use(compression());
 app.use(express.json({ limit: "2mb" }));
+// demo/preview copy: keep it out of search results so it never competes with the real domain
+if (CONFIG.noIndex) app.use((req, res, next) => { res.set("X-Robots-Tag", "noindex, nofollow"); next(); });
 
 /* ---------- API ---------- */
 // MongoDB down: answer at once with a clear 503 instead of hanging on mongoose's command buffer
@@ -58,7 +60,8 @@ app.use("/uploads", express.static(UPLOADS_ROOT, { maxAge: "30d", immutable: tru
 });
 
 /* ---------- SEO files ---------- */
-app.get("/robots.txt", (req, res) => res.type("text/plain").send(`User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\n\nSitemap: ${CONFIG.siteUrl}/sitemap.xml\n`));
+app.get("/robots.txt", (req, res) => res.type("text/plain").send(CONFIG.noIndex ? "User-agent: *\nDisallow: /\n"
+  : `User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\n\nSitemap: ${CONFIG.siteUrl}/sitemap.xml\n`));
 const xmlEsc = (v = "") => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 app.get("/sitemap.xml", async (req, res, next) => {
   try {

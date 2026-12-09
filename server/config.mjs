@@ -39,9 +39,18 @@ export const CONFIG = {
   },
   webDist: path.resolve(ROOT, "client/dist/web"),
   adminDist: path.resolve(ROOT, "client/dist/admin/browser"),
-  trustProxy: env("TRUST_PROXY", "loopback"),
+  // "true" / "false" / a hop count / an address list — behind Render, Railway, Nginx etc. set TRUST_PROXY=true
+  trustProxy: proxySetting(env("TRUST_PROXY", "loopback")),
+  // NOINDEX=true on a preview/demo copy: search engines are told not to index it (the real domain stays the only one on Google)
+  noIndex: env("NOINDEX", "false") === "true",
   isProd: env("NODE_ENV", "development") === "production"
 };
+
+function proxySetting(v) {
+  if (v === "true") return true;
+  if (v === "false") return false;
+  return /^\d+$/.test(v) ? +v : v;
+}
 
 /** Use JWT_SECRET from .env; otherwise create a random one once and keep it in .jwt-secret */
 function jwtSecret() {

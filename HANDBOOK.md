@@ -206,7 +206,8 @@ A server on the internet **cannot reach the MongoDB on your computer**. For the 
 git remote add origin https://github.com/<you>/busy-bee.git
 git push -u origin main
 ```
-`.env`, `.jwt-secret`, `node_modules/`, `client/dist/` and `uploads/` are already ignored — never commit them.
+`.env`, `.jwt-secret`, `node_modules/` and `client/dist/` are already ignored — never commit them.
+The `uploads/` folder (all site photos, already WebP-compressed) **is** in Git, so any host that deploys from GitHub has every photo. After uploading new photos in your *local* admin, commit and push them too.
 
 ### Step 2 — Create the database (MongoDB Atlas, free)
 
@@ -218,7 +219,14 @@ git push -u origin main
 
 ### Step 3 — Copy your local data into Atlas (once)
 
-Install *MongoDB Database Tools* (mongodump/mongorestore), then from PowerShell:
+From the project folder (uses the `MONGODB_URI` in your `.env` as the source — nothing extra to install):
+
+```powershell
+npm run db:copy -- "mongodb+srv://studio:<password>@cluster0.xxxxx.mongodb.net/busybee"
+```
+It copies everything (pages, galleries, films, blog, reviews, enquiries, settings, admin user). It refuses to overwrite a database that already has data; add `--replace` to overwrite on purpose (e.g. to refresh the demo).
+
+Alternative with *MongoDB Database Tools*:
 
 ```powershell
 mongodump --uri "mongodb://127.0.0.1:27017/busybee" --out .\db-backup
@@ -227,6 +235,26 @@ mongorestore --uri "mongodb+srv://studio:<password>@cluster0.xxxxx.mongodb.net" 
 (Or skip this: an empty database is filled with the starter content automatically on first start.)
 
 ### Step 4 — Deploy the app (pick one)
+
+**Free demo — Render.com free plan (for showing the client)**
+
+Everything (website, `/admin`, API) runs as one free Render web service built from GitHub; the database is Atlas (Steps 2–3). The repo contains `render.yaml`, so Render fills in the build/start commands and most settings.
+
+1. Push the code to GitHub (Step 1) and copy your data to Atlas (Steps 2–3). In Atlas › Network Access allow `0.0.0.0/0` (Render has no fixed IP).
+2. render.com → sign in with GitHub → **New › Blueprint** → choose the `busy-bees` repo → **Apply**.
+3. Render asks for the secret values:
+   - `MONGODB_URI` — the Atlas string ending in `/busybee`
+   - `SITE_URL` — `https://busy-bee-studio.onrender.com` (the address Render shows; fix it later if it differs)
+   - `ADMIN_EMAIL`, `ADMIN_PASSWORD` — only used if the database has no users (after `db:copy` your local admin login works)
+   - `SMTP_*` — the same values as your `.env` (leave empty to skip email)
+4. Wait for the first build (~5–8 min). Open the address → website; `/admin/` → admin.
+5. Every `git push` to `main` redeploys automatically.
+
+Limits of the free plan — fine for a demo, not for the real launch:
+- It **sleeps after 15 minutes** without visitors; the next visit takes ~1 minute to wake. Open it a minute before showing the client.
+- **No permanent disk**: photos uploaded in the *live* admin disappear on the next deploy/restart (their library entries stay, the files return 404). For the demo, upload photos in your local admin, then `git push` and `npm run db:copy -- "<atlas uri>" --replace`. Text edits, films, reviews, blogs and enquiries are in Atlas and are kept.
+- `NOINDEX=true` keeps the demo off Google, so it never competes with the real domain. Remove it on the real launch.
+
 
 **Option A — Render.com (simplest, ~US$7/month + disk)**
 1. New → **Web Service** → connect the GitHub repo.
@@ -262,9 +290,11 @@ Updating later: `git pull && npm run install:all && npm run build && pm2 restart
 | `JWT_SECRET` | a long random string (keeps admin logins secure) |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | first admin account (only used when the database has no users) |
 | `SITE_URL` | `https://yourdomain.com` (canonical links, sitemap) |
-| `NG_ALLOWED_HOSTS` | `yourdomain.com,www.yourdomain.com` |
+| `NG_ALLOWED_HOSTS` | `yourdomain.com,www.yourdomain.com` (`*.onrender.com` and `*.busybeestudio.in` are already allowed in `client/angular.json`) |
 | `UPLOADS_DIR` | path of the persistent disk/volume |
-| `TRUST_PROXY` | `1` behind Render/Railway/Nginx (correct visitor IPs for rate limiting) |
+| `TRUST_PROXY` | `true` behind Render/Railway/Nginx (correct visitor IPs for rate limiting) |
+| `NG_TRUST_PROXY_HEADERS` | `x-forwarded-proto,x-forwarded-for` behind a proxy (pages see the real `https://` address) |
+| `NOINDEX` | `true` on a demo copy only — hides it from search engines |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | email for lead alerts and the thank-you auto-reply (e.g. Gmail app password: `smtp.gmail.com`, `465`, `true`) |
 | `YOUTUBE_CHANNEL`, `YOUTUBE_API_KEY` (optional) | channel auto-sync; the API key gives exact "why can't it play" reasons and imports the whole channel |
 | `MAX_IMAGE_PX`, `IMAGE_QUALITY`, `MAX_IMAGE_MB`, `MAX_VIDEO_MB` | upload limits (defaults are fine) |
@@ -298,6 +328,8 @@ Updating later: `git pull && npm run install:all && npm run build && pm2 restart
 | `npm run optimize-images` (`-- --dry` to preview) | re-compress any stored photo that is too large into WebP; fixes every reference |
 | `npm run logo:transparent` | make a transparent copy of a logo exported on a solid box, and use it on the dark header |
 | `npm run seed` | load the starter content (only for a new, empty database) |
+| `npm run test-email -- you@example.com` | check the SMTP settings in `.env` by sending one real email |
+| `npm run db:copy -- "<target uri>"` (`--replace` to overwrite) | copy the whole local database to another MongoDB (e.g. Atlas) |
 
 **Troubleshooting**
 - *Site up but "temporarily unavailable" / no content* → the database is unreachable: check `MONGODB_URI` and Atlas Network Access; the server reconnects on its own.
