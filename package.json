@@ -11,6 +11,7 @@
     "import-images": "node server/scripts/import-images.mjs",
     "logo:transparent": "node server/scripts/logo-transparent.mjs",
     "optimize-images": "node server/scripts/optimize-images.mjs",
+    "test-email": "node server/scripts/test-email.mjs",
     "start": "node server/index.mjs",
     "dev:api": "node --watch server/index.mjs",
     "dev:web": "npm --prefix client run start:web",
