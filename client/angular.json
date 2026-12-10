@@ -36,7 +36,8 @@
                 "127.0.0.1",
                 "busybeestudio.in",
                 "*.busybeestudio.in",
-                "*.onrender.com"
+                "*.onrender.com",
+                "*.trycloudflare.com"
               ]
             },
             "ssr": {
