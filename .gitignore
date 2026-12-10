@@ -5,3 +5,10 @@ client/dist/
 .env
 *.log
 .jwt-secret
+
+# local only — never push
+scratch-pw/
+.vscode/
+.env.*
+!.env.example
+*.patch
